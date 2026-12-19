@@ -178,6 +178,47 @@ test('a screen blocks sight but fast footsteps give Mi away', () => {
   expect(r.chase).toBeGreaterThan(0);
 });
 
+test('a flowerbed gives cover behind it, but standing on the edge leaves Mi exposed', () => {
+  const garden = levels[1];
+  const bed = garden.walls.find((b) => b.bed);
+  const r = newRound(garden);
+  const z = bed.z - bed.h - 1;
+  Object.assign(r.player, { x: bed.x, z, y: ground(garden, bed.x, z) });
+  Object.assign(r.mama, { x: bed.x, z: bed.z + bed.h + 4, yaw: 0 });
+  simulate(r, 0.05);
+  expect(r.chase).toBe(0);
+  Object.assign(r.player, { z: bed.z + bed.h - 0.2, y: bed.top });
+  simulate(r, 0.05);
+  expect(r.chase).toBeGreaterThan(0);
+  simulate(r, 0.6);
+  expect(r.hearts).toBe(2);
+});
+
+test('Mama can reach the centre and downhill edge of each raised flowerbed', () => {
+  const garden = levels[1];
+  for (const bed of garden.walls.filter((b) => b.bed)) {
+    for (const z of [bed.z, bed.z - bed.h, bed.z + bed.h]) {
+      const r = newRound(garden);
+      Object.assign(r.player, { x: bed.x, z, y: bed.top });
+      Object.assign(r.mama, { x: bed.x, z: bed.z + bed.h + 0.6, yaw: 0 });
+      simulate(r, 2.2);
+      expect(r.hearts).toBe(2);
+    }
+  }
+});
+
+test('Mama takes the next turn even when standing exactly on a shortest path corner', () => {
+  const level = levels[3];
+  const corner = level.corners.find((c) => Math.abs(c.x - 9.7) < 0.01 && Math.abs(c.z - 32.82) < 0.01);
+  const r = newRound(level);
+  Object.assign(r.mama, corner);
+  r.chase = 3.6;
+  r.last = { x: 9.2, z: 49.4 };
+  r.safe = 1;
+  simulate(r, 0.5);
+  expect(distance(r.mama, corner)).toBeGreaterThan(2);
+});
+
 test('sneaking in a fitting booth breaks pursuit', () => {
   const r = newRound(salon);
   Object.assign(r.player, { x: -9, z: 8 });
@@ -446,4 +487,32 @@ test('the chase camera clears the canopy, helpers and uncollected gowns', () => 
   Object.assign(r.player, b, { z: b.z + 1.36, yaw: Math.PI });
   simulate(r, 0.1);
   expect(r.hidden).toBeTrue();
+});
+
+test('diagonal approaches to a gown keep the chase view until pickup or a jump', () => {
+  for (const [level, i, offset] of [
+    [salon, 0, 1.4],
+    [levels[3], 4, 1.65],
+  ]) {
+    const r = newRound(level, () => 0.999);
+    const d = r.dresses[i];
+    const x = d.x + offset,
+      z = d.z + offset;
+    const p = { x, z, y: ground(level, x, z), yaw: -Math.PI / 4 };
+    expect(cameraDistance(level, p, 4.55, r)).toBeCloseTo(4.55);
+    p.yaw += Math.PI;
+    expect(cameraDistance(level, p, 4.55, r)).toBeLessThan(1);
+  }
+});
+
+test('turning inside a booth brings the camera overhead before walking out', () => {
+  const r = newRound(salon);
+  const b = salon.booths[0];
+  Object.assign(r.player, b, { z: b.z + 1.5, yaw: Math.PI });
+  simulate(r, 0.01);
+  expect(r.hidden).toBeTrue();
+  const inside = cameraDistance(salon, r.player, 6.6, r);
+  simulate(r, 0.04, { forward: 1 });
+  expect(r.hidden).toBeFalse();
+  expect(Math.abs(cameraDistance(salon, r.player, 4.55, r) - inside)).toBeLessThan(0.5);
 });

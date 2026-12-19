@@ -40,11 +40,27 @@ function cameraDistance(level, player, back, round) {
     dz = Math.cos(player.yaw);
   const end = { x: player.x + dx * back, z: player.z + dz * back };
   let fraction = 1;
-  for (const b of round ? round.cameraBlocks : level.solids) {
-    if (b.top < player.y + 1.23 || (b.booth && b.booth === round?.booth)) continue;
-    if (b.dress && (b.dress === round.worn || round.photos.includes(b.dress))) continue;
+  for (const b of round ? level.cameraBlocks : level.solids) {
+    if (b.top < player.y + 1.23) continue;
+    if (b.booth && b.booth === round?.booth) {
+      // Move above the roof as Mi turns toward the door, before she steps outside.
+      fraction = Math.min(fraction, Math.max(0, dz * b.door * 1.25));
+      continue;
+    }
     if (b.booth && (player.z - b.z) * b.door >= b.h && dz * b.door > 0) continue;
     fraction = Math.min(fraction, entryFraction(player, end, b, 0.2));
+  }
+  // Round skirts have no corners to catch the camera on a diagonal approach.
+  if (round) {
+    for (const d of round.dresses) {
+      if (d === round.worn || round.photos.includes(d) || d.y + 2.85 < player.y + 1.23) continue;
+      const x = d.x - player.x,
+        z = d.z - player.z;
+      const along = x * dx + z * dz;
+      if (along <= 0) continue;
+      const chord = (d.width * 2 + 0.2) ** 2 - (x * dz - z * dx) ** 2;
+      if (chord > 0) fraction = Math.min(fraction, (along - Math.sqrt(chord)) / back);
+    }
   }
   if (dx) fraction = Math.min(fraction, (Math.sign(dx) * (level.w - 0.46) - player.x) / (back * dx));
   if (dz) fraction = Math.min(fraction, (Math.sign(dz) * (level.d - 0.46) - player.z) / (back * dz));
@@ -315,6 +331,7 @@ function waypoint(level, a, b) {
   level.corners.forEach((c, i) => {
     if (!clear(level, a, c)) return;
     const start = distance(a, c);
+    if (start < 1e-3) return;
     for (let j = 0; j < ends.length; j++) {
       const total = start + level.edges[i][j] + ends[j];
       if (total < cost) {
@@ -367,16 +384,6 @@ function newRound(level = makeLevel(0), random = Math.random) {
   return {
     level,
     dresses,
-    cameraBlocks: level.cameraBlocks.concat(
-      dresses.map((d) => ({
-        x: d.x,
-        z: d.z,
-        w: d.width * 2,
-        h: d.width * 2,
-        top: d.y + 2.85,
-        dress: d,
-      }))
-    ),
     player: { ...level.start, yaw: 0, speed: 0, vy: 0, grounded: true, floor: level.start.y },
     mama: { ...level.route[4], yaw: Math.PI },
     left: level.seconds,
@@ -425,15 +432,18 @@ function badges(r) {
   return [r.hits === 0, r.feathers.length === r.level.pads.length, r.elapsed <= r.level.target];
 }
 
+function hasCover(level, m, p) {
+  return level.solids.some((b) => !b.low && !(p.y >= b.top - 0.04 && overlaps(p, b)) && intersects(m, p, b));
+}
 function updateMama(r, dt, emit) {
   const { mama: m, player: p, level } = r,
     d = distance(m, p),
     route = level.route;
+  const bed = p.grounded && level.walls.find((b) => b.bed && p.y === b.top && overlaps(p, b));
   r.inSpotlight = r.spots.some((a) => distance(p, a) < 3.1);
   const lit = r.inSpotlight && !r.sneak;
   const seen =
-    !level.solids.some((b) => !b.low && intersects(m, p, b)) &&
-    (d < 2.5 || (d < (r.sneak ? 6 : 19) && Math.abs(angle(bearing(m, p) - m.yaw)) < 0.94));
+    (d < 2.5 || (d < (r.sneak ? 6 : 19) && Math.abs(angle(bearing(m, p) - m.yaw)) < 0.94)) && !hasCover(level, m, p);
   const heard = !r.sneak && Math.abs(p.speed) > 2 && d < (r.dash ? 16 : r.worn?.quiet ? 2 : 8);
   if (!r.distraction && !r.safe && !r.hidden && (seen || heard || lit)) {
     if (!r.chase) {
@@ -441,7 +451,9 @@ function updateMama(r, dt, emit) {
       r.pathTime = 0;
     }
     r.chase = lit ? 5 : 3.6;
-    r.last = { x: p.x, z: p.z };
+    // Mama walks around raised beds. Aim for the walkable side nearest Mi.
+    const z = bed ? bed.z + (p.z < bed.z ? -1 : 1) * (bed.h + 0.52) : p.z;
+    r.last = { x: p.x, z };
   } else if (r.chase) {
     r.chase = Math.max(0, r.chase - dt * (r.hidden ? 4 : 1));
     if (!r.chase) {
@@ -472,9 +484,9 @@ function updateMama(r, dt, emit) {
   const vaulting = !p.grounded && p.y - ground(level, p.x, p.z) > 1.35;
   if (
     !vaulting &&
-    distance(m, p) < 1.45 &&
-    !level.solids.some((b) => !b.low && intersects(m, p, b)) &&
-    Math.abs(p.y - m.y) < 1.85 &&
+    distance(m, p) < (bed ? 1.65 : 1.45) &&
+    !hasCover(level, m, p) &&
+    (bed || Math.abs(p.y - m.y) < 1.85) &&
     !r.safe &&
     !r.hidden &&
     !r.distraction &&

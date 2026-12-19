@@ -647,7 +647,8 @@ function start(T) {
         z = p.z + kz * back;
       const base = ground(salon, p.x, p.z);
       const focus = base + (p.y - base) * 0.67;
-      camera.position.set(x, Math.max(focus + (r.hidden ? 4.25 : 3.16) + high * 0.6, ground(salon, x, z) + 2.25), z);
+      const rise = 3.16 + high * 0.6 + (r.hidden ? Math.min(1.09, back * 0.4) : 0);
+      camera.position.set(x, Math.max(focus + rise, ground(salon, x, z) + 2.25), z);
       const ahead = ground(salon, p.x - kx * 5, p.z - kz * 5) - base;
       camera.lookAt(p.x - kx * (2.45 - high * 0.45), focus + 1.23 + 0.14 * ahead, p.z - kz * (2.45 - high * 0.45));
       if (!reduce) camera.rotateZ(-input.turn * Math.min(speed, 10) * 0.004);
