@@ -5,16 +5,48 @@ const source =
   (await Bun.file(import.meta.dir + '/adventures.js').text()) +
   '\n' +
   (await Bun.file(import.meta.dir + '/round.js').text());
-const { makeLevel, newRound, tick, waypoint, distance, angle, bearing, clamp, targets, ground, clear, badges } =
-  runInNewContext(
-    source +
-      '\n({makeLevel, newRound, tick, waypoint, distance, angle, bearing, clamp, targets, ground, clear, badges})'
-  );
+const {
+  makeLevel,
+  newRound,
+  tick,
+  waypoint,
+  distance,
+  angle,
+  bearing,
+  clamp,
+  targets,
+  activeMirror,
+  ground,
+  clear,
+  badges,
+  cameraDistance,
+  portraitYaw,
+} = runInNewContext(
+  source +
+    '\n({makeLevel, newRound, tick, waypoint, distance, angle, bearing, clamp, targets, activeMirror, ground, clear, badges, cameraDistance, portraitYaw})'
+);
 const levels = [0, 1, 2, 3].map(makeLevel);
 const salon = levels[0];
 function simulate(r, seconds, input = {}) {
   const keys = { forward: 0, turn: 0, drag: 0, dash: false, sneak: false, jump: false, ...input };
   for (let i = 0; i < seconds * 100; i++) tick(r, keys, 0.01, () => {});
+}
+
+function steer(r, goal) {
+  const { player: p, level } = r;
+  const dest = waypoint(level, p, goal),
+    d = distance(p, dest);
+  const delta = angle(bearing(p, dest) - p.yaw);
+  simulate(r, 0.06, {
+    turn: clamp(delta * 6, -1, 1),
+    forward: Math.abs(delta) < 0.37 ? Math.min(1, d / 2.5) : 0,
+    jump:
+      p.grounded &&
+      ((goal.rise && d < 7 && dest === goal) ||
+        distance(p, r.mama) < 3 ||
+        level.platforms.some((a) => distance(a, p) < 5)),
+    dash: !r.pose && !r.safe && distance(p, r.mama) < 4 && d > 5 && Math.abs(delta) < 0.45,
+  });
 }
 
 for (const level of levels) {
@@ -37,19 +69,7 @@ for (const level of levels) {
     while (!r.result && r.elapsed < level.seconds + 16) {
       const p = r.player;
       const goal = targets(r).reduce((a, b) => (distance(a, p) < distance(b, p) ? a : b));
-      const dest = waypoint(level, p, goal),
-        d = distance(p, dest);
-      const delta = angle(bearing(p, dest) - p.yaw);
-      simulate(r, 0.06, {
-        turn: clamp(delta * 6, -1, 1),
-        forward: Math.abs(delta) < 0.37 ? Math.min(1, d / 2.5) : 0,
-        jump:
-          p.grounded &&
-          ((goal.rise && d < 7 && dest === goal) ||
-            distance(p, r.mama) < 3 ||
-            level.platforms.some((a) => distance(a, p) < 5)),
-        dash: !r.pose && !r.safe && distance(p, r.mama) < 4 && d > 5 && Math.abs(delta) < 0.45,
-      });
+      steer(r, goal);
     }
     expect(r.result).toBe('won');
     expect(new Set(r.photos).size).toBe(6);
@@ -58,8 +78,8 @@ for (const level of levels) {
 }
 
 test('replays change dress positions and matching mirrors without changing the level', () => {
-  const a = newRound(levels[1], () => 0.01),
-    b = newRound(levels[1], () => 0.99);
+  const a = newRound(levels[2], () => 0.01),
+    b = newRound(levels[2], () => 0.99);
   expect(a.dresses.map((d) => d.x)).not.toEqual(b.dresses.map((d) => d.x));
   expect(a.dresses.map((d) => d.mirror.name)).not.toEqual(b.dresses.map((d) => d.mirror.name));
   a.worn = a.dresses[0];
@@ -134,11 +154,11 @@ test('a screen blocks sight but fast footsteps give Mi away', () => {
 
 test('sneaking in a fitting booth breaks pursuit', () => {
   const r = newRound(salon);
-  Object.assign(r.player, salon.booths[0]);
-  Object.assign(r.mama, { x: -9, z: 9, yaw: 0 });
+  Object.assign(r.player, { x: -9, z: 8 });
+  Object.assign(r.mama, { x: -9, z: 13, yaw: 0 });
   simulate(r, 0.05);
   expect(r.chase).toBeGreaterThan(0);
-  simulate(r, 1.1, { sneak: true });
+  simulate(r, 1.5, { sneak: true, forward: 1 });
   expect(r.hidden).toBe(true);
   expect(r.chase).toBe(0);
   expect(r.hearts).toBe(3);
@@ -223,4 +243,181 @@ test('no spotlight gives away Mi while she is still at the starting line', () =>
     simulate(r, 1);
     expect(r.chase).toBe(0);
   }
+});
+
+for (const mirror of levels[1].mirrors) {
+  test('all six conservatory gowns can reach ' + mirror.name + ' using only movement controls', () => {
+    const level = levels[1];
+    for (let i = 0; i < 6; i++) {
+      const r = newRound(level, () => 0.7);
+      const dress = r.dresses[i];
+      while (!r.result && !r.photos.length && r.elapsed < 25) {
+        // Detour behind the north mirror to avoid snapping a photo on the way east.
+        const detour = dress.z < -30 && mirror.x > 0 && r.player.x < 0;
+        steer(r, !r.worn ? dress : detour ? { x: 2, z: -36 } : mirror);
+      }
+      expect(r.photos[0]).toBe(dress);
+      expect(distance(r.player, mirror)).toBeLessThan(2.45);
+    }
+  });
+}
+
+test('the compass, illuminated frames and shutter agree for every dress in every room', () => {
+  for (const level of levels) {
+    const r = newRound(level);
+    expect(level.mirrors.some((m) => activeMirror(r, m))).toBeFalse();
+    for (const d of r.dresses) {
+      r.worn = d;
+      const active = level.mirrors.filter((m) => activeMirror(r, m));
+      expect(active).toEqual(targets(r));
+      expect(active).toHaveLength(level.index < 2 ? 4 : 1);
+    }
+  }
+});
+
+test('the bottled letter can only be opened once, on tiptoe at the fountain', () => {
+  const r = newRound(levels[1]);
+  simulate(r, 0.1, { sneak: true });
+  expect(r.letter).toBeFalse();
+  Object.assign(r.player, { x: -1, z: 4.1, y: 0 });
+  simulate(r, 0.1);
+  expect(r.letter).toBeFalse();
+  for (let i = 0; i < 2; i++) {
+    simulate(r, 0.1, { sneak: true });
+    expect(r.letter).toBeTrue();
+    expect(r.score).toBe(350);
+    simulate(r, 0.1);
+  }
+  expect(newRound(r.level).letter).toBeFalse();
+});
+
+test('cabins hide on entry, stop movement through the back and let Mi back out', () => {
+  for (const level of levels)
+    for (const b of level.booths) {
+      const r = newRound(level),
+        door = b.door || 1;
+      Object.assign(r.player, b, { z: b.z + 2.7 * door, yaw: door === 1 ? 0 : Math.PI });
+      simulate(r, 0.72, { forward: 1 });
+      expect(r.hidden).toBeTrue();
+      expect((r.player.z - b.z) * door).toBeGreaterThan(-1.3);
+      simulate(r, 0.4, { forward: -1 });
+      expect(r.hidden).toBeFalse();
+      expect((r.player.z - b.z) * door).toBeGreaterThan(1.6);
+    }
+});
+
+test('brushing the outside of a cabin never hides Mi or lets her dash inside', () => {
+  const r = newRound(salon),
+    b = salon.booths[0];
+  Object.assign(r.player, { x: b.x - 3, z: b.z, yaw: Math.PI / 2 });
+  simulate(r, 0.4, { forward: 1, dash: true });
+  expect(r.player.x).toBeLessThan(b.x - 1.6);
+  expect(r.hidden).toBeFalse();
+});
+
+test('mirror glass blocks running through the frame', () => {
+  const r = newRound(salon),
+    m = salon.mirrors[0];
+  Object.assign(r.player, { x: m.x, z: m.z + 3 });
+  simulate(r, 0.5, { forward: 1 });
+  expect(r.player.z).toBeGreaterThan(m.z + 0.5);
+});
+
+test('the opening between columns stays passable up to the visible column bases', () => {
+  for (const level of levels)
+    for (const a of level.arches)
+      for (const offset of [-5, -3.7, 0, 3.7, 5]) {
+        const r = newRound(level);
+        const sign = Math.sign(a.x);
+        const x = a.x + sign * 2.5,
+          z = a.z + offset;
+        Object.assign(r.player, { x, z, y: ground(level, x, z), yaw: (-sign * Math.PI) / 2 });
+        simulate(r, 0.27, { forward: 1 });
+        const gap = sign * (r.player.x - a.x);
+        if (Math.abs(offset) === 5) expect(gap).toBeGreaterThan(1);
+        else expect(gap).toBeLessThan(0);
+      }
+});
+
+test('jumping inside a closed booth cannot reveal Mi through the canopy', () => {
+  const r = newRound(salon);
+  const b = salon.booths[0];
+  Object.assign(r.player, b);
+  simulate(r, 0.1);
+  const keys = { forward: 0, turn: 0, drag: 0, jump: true };
+  for (let i = 0; i < 120; i++) {
+    tick(r, keys, 1 / 144, () => {});
+    expect(r.hidden).toBeTrue();
+  }
+  Object.assign(r.player, { y: b.y + 5, grounded: false });
+  simulate(r, 0.5);
+  expect(r.hidden).toBeFalse();
+  expect(r.player.y).toBeCloseTo(b.y + 3.75);
+});
+
+test('the conservatory has open terraces and a working two-way floral shortcut', () => {
+  const r = newRound(levels[1]);
+  expect(r.level.arches).toHaveLength(0);
+  const [a, b] = r.level.portals;
+  Object.assign(r.player, a);
+  simulate(r, 0.1);
+  expect(distance(r.player, a)).toBeLessThan(1);
+  simulate(r, 0.1, { dash: true });
+  expect(distance(r.player, b)).toBeLessThan(2);
+  simulate(r, 2.1);
+  expect(distance(r.player, b)).toBeLessThan(2);
+  simulate(r, 0.1, { dash: true });
+  expect(distance(r.player, a)).toBeLessThan(2);
+});
+
+test('walls have a solid footing under the full length even across ramp breaks', () => {
+  for (const level of levels)
+    for (const b of level.walls) {
+      for (let i = 0; i <= 10; i++)
+        for (let j of [-1, 1]) {
+          const y = ground(level, b.x + b.w * (i / 5 - 1), b.z + b.h * j);
+          expect(b.bottom <= y && b.top >= y).toBeTrue();
+        }
+    }
+});
+
+test('the chase camera stays in front of short wall ends, glass and booth backs', () => {
+  const ends = salon.walls.filter((b) => b.partition && b.h <= 5);
+  expect(ends).toHaveLength(4);
+  for (const w of ends) {
+    const p = { x: w.x - 2, z: w.z, y: w.y, yaw: -Math.PI / 2 };
+    expect(cameraDistance(salon, p, 4.6)).toBeLessThan(1.3);
+    p.yaw = Math.PI / 2;
+    expect(cameraDistance(salon, p, 4.6)).toBeCloseTo(4.6);
+  }
+  for (const b of [salon.booths[0], salon.mirrors[0]]) {
+    const p = { x: b.x, z: b.z - 2.3, y: b.y, yaw: 0 };
+    expect(cameraDistance(salon, p, 4.6)).toBeLessThan(2);
+  }
+});
+
+test('photo camera does not stand inside the flowerbed in front of the east mirror', () => {
+  const garden = levels[1],
+    mirror = garden.mirrors[2];
+  const p = { ...mirror, x: mirror.x - 1.3, yaw: 0 };
+  expect(cameraDistance(garden, p, 3.86)).toBeLessThan(3.86);
+  const yaw = portraitYaw(garden, p);
+  expect(cameraDistance(garden, { ...p, yaw }, 3.86)).toBeCloseTo(3.86);
+});
+
+test('the chase camera clears the canopy, helpers and uncollected gowns', () => {
+  const r = newRound(salon);
+  const behind = (x, z, yaw = 0) => cameraDistance(salon, { x, z, y: ground(salon, x, z), yaw }, 4.65, r);
+  expect(behind(-9, 8.5, Math.PI)).toBeLessThan(1);
+  expect(behind(7, 26)).toBeLessThan(2);
+  expect(behind(-28, -32.5)).toBeLessThan(2);
+  r.worn = r.dresses.find((d) => d.x === -28 && d.z === -30);
+  expect(behind(-28, -32.5)).toBeGreaterThan(4);
+  r.photos.push(r.worn);
+  r.worn = null;
+  expect(behind(-28, -32.5)).toBeGreaterThan(4);
+  const b = salon.booths[0];
+  Object.assign(r.player, b, { z: b.z + 1.36, yaw: Math.PI });
+  simulate(r, 0.1);
+  expect(r.hidden).toBeTrue();
 });

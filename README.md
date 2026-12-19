@@ -7,8 +7,9 @@ It links to Mi Tower and Ślubna przymiarka. Both games share the character rigs
 ## Ślubna przymiarka
 
 Open `przymiarka.html` in a WebGL 2 browser. Take six photos in each of four rooms.
-The ballroom accepts any mirror. Later dresses have matching mirrors, shown by the
-compass. The layouts include side galleries, raised displays and spring pads.
+The ballroom and conservatory accept any mirror. In the theatre and observatory,
+follow the compass to the mirror with the glowing gold frame. Other mirrors stay
+visible and remind you where to go.
 The theatre and observatory have moving spotlights that alert Mama unless Mi sneaks.
 
 - Use W/S to run or back up, A/D to turn, Space to jump, E to dash, Shift to sneak,
@@ -17,7 +18,13 @@ The theatre and observatory have moving spotlights that alert Mama unless Mi sne
   and hold the feather button to sneak.
 - Jump over benches, or run onto a star to vault a hedge and collect a golden
   feather. Each feather grants five seconds once per run. Sneak to bypass a pad.
-- Hide in a booth or visit a friend to lose Mama. The camera flash alerts her.
+- Enter a fitting booth through its open side. The curtain closes and hides Mi
+  automatically. Back out through the same opening, or turn and follow the arrow.
+- In the conservatory, dash through a flower arch to emerge at its matching
+  arch across the fountain and lose Mama. Running through the arch skips the shortcut.
+- Sneak up to the bottle floating in the fountain to read the letter and
+  earn 350 points once per round.
+- Visiting a friend distracts Mama. The camera flash alerts her.
 - Winning unlocks the next stage. Each stage awards stars for avoiding hits,
   collecting all three feathers and beating its time goal. Dress locations and
   mirror assignments shuffle on replay. The browser saves progress, stars, best times and

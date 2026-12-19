@@ -145,67 +145,284 @@ function buildSalon(T, scene, round) {
     });
   const ceiling = 13 + salon.wing + Math.max(...salon.heights.map((a) => a[1]));
 
-  // Wooden parquet, flocked wallpaper and a woven runner.
-  const floor = texture(1024, 1024, (g) => {
-    g.fillStyle = '#774036';
-    g.fillRect(0, 0, 1024, 1024);
-    for (let i = 0; i < 8; i++)
-      for (let j = 0; j < 8; j++) {
-        g.save();
-        g.translate(i * 128 + 64, j * 128 + 64);
-        if ((i + j) % 2) g.rotate(Math.PI / 2);
-        for (let k = -64; k < 64; k += 32) {
-          g.fillStyle = ['#ce8554', '#db925e', '#be7149', '#e39b69', '#cb8156'][Math.floor(Math.random() * 5)];
-          g.fillRect(-63, k + 1, 127, 31);
-          for (let l = 0; l < 24; l++) {
-            g.fillStyle = Math.random() < 0.5 ? '#ffdc961f' : '#752e1a18';
-            g.fillRect(-63 + Math.random() * 65, k + Math.random() * 31, 60 * Math.random(), 1);
+  function flower(p, x, y, z, r, m) {
+    const f = group(p, x, y, z);
+    for (let j = 0; j < 5; j++) {
+      const a = (tau * j) / 5;
+      mesh(f, petal, m, r * 0.63 * Math.sin(a), r * 0.63 * Math.cos(a), 0, r * 0.56, r * 0.56, r * 0.43);
+    }
+    mesh(f, petal, gold, 0, 0, r * 0.32, r * 0.39, r * 0.39, r * 0.39);
+  }
+  let paper;
+  if (index === 1) {
+    buildGreenhouse(T, fixed, salon, { mat, texture, group, mesh, oval, box, surface, height, gold, teal, green });
+  } else {
+    // Wooden parquet, flocked wallpaper and a woven runner.
+    const floor = texture(1024, 1024, (g) => {
+      g.fillStyle = '#774036';
+      g.fillRect(0, 0, 1024, 1024);
+      for (let i = 0; i < 8; i++)
+        for (let j = 0; j < 8; j++) {
+          g.save();
+          g.translate(i * 128 + 64, j * 128 + 64);
+          if ((i + j) % 2) g.rotate(Math.PI / 2);
+          for (let k = -64; k < 64; k += 32) {
+            g.fillStyle = ['#ce8554', '#db925e', '#be7149', '#e39b69', '#cb8156'][Math.floor(Math.random() * 5)];
+            g.fillRect(-63, k + 1, 127, 31);
+            for (let l = 0; l < 24; l++) {
+              g.fillStyle = Math.random() < 0.5 ? '#ffdc961f' : '#752e1a18';
+              g.fillRect(-63 + Math.random() * 65, k + Math.random() * 31, 60 * Math.random(), 1);
+            }
+          }
+          g.restore();
+        }
+    });
+    floor.repeat.set(W / 5, D / 5);
+    surface(mat([0xffffff, 0xd7ffef, 0xe7a1ad, 0x899acb][index], 0.5, { map: floor }), 0, 0, W * 2, D * 2, 0);
+    const wallPaper = texture(128, 256, (g) => {
+      g.fillStyle = salon.paper;
+      g.fillRect(0, 0, 128, 256);
+      g.fillStyle = '#fff7de38';
+      g.fillRect(22, 0, 84, 256);
+      for (let y = 32; y < 256; y += 64) {
+        g.fillStyle = '#fff5cb85';
+        g.beginPath();
+        g.moveTo(64, y - 13);
+        g.lineTo(71, y);
+        g.lineTo(64, y + 13);
+        g.lineTo(57, y);
+        g.fill();
+      }
+    });
+    wallPaper.repeat.set(36, 6);
+    paper = mat(0xffffff, 1, { map: wallPaper });
+    const carpet = texture(512, 1024, (g, w, h) => {
+      g.fillStyle = salon.rug;
+      g.fillRect(0, 0, w, h);
+      const border = g.createLinearGradient(0, 0, w, 0);
+      for (const [t, color] of [
+        [0, '#2c103395'],
+        [0.14, '#5e15242d'],
+        [0.5, '#ffb8a715'],
+        [0.86, '#5e15242d'],
+        [1, '#2c103395'],
+      ])
+        border.addColorStop(t, color);
+      g.fillStyle = border;
+      g.fillRect(0, 0, w, h);
+      for (const x of [70, 442]) {
+        g.strokeStyle = '#ffdb997e';
+        g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(x, 0);
+        for (let y = 0; y < h; y += 64) {
+          const sign = y % 128 ? -1 : 1;
+          g.bezierCurveTo(x + sign * 12, y + 21, x + sign * 12, y + 43, x, y + 64);
+          g.moveTo(x, y + 64);
+          g.quadraticCurveTo(x - sign * 22, y + 54, x - sign * 14, y + 39);
+          g.quadraticCurveTo(x - sign * 3, y + 42, x, y + 64);
+        }
+        g.stroke();
+      }
+      for (const x of [18, 42, 470, 494]) {
+        g.fillStyle = '#ffcb73';
+        g.fillRect(x, 0, 3, h);
+      }
+      for (let y = 0; y < h; y += 64)
+        for (const x of [32, 480, 88, 424, 256]) {
+          g.save();
+          g.translate(x, y + 32);
+          g.rotate(Math.PI / 4);
+          g.fillStyle = x === 32 || x === 480 ? '#ffd68a' : '#ffffff30';
+          g.fillRect(-6, -6, 12, 12);
+          g.restore();
+        }
+    });
+    carpet.repeat.y = D / 4;
+    const redRug = mat(0xffffff, 1, { map: carpet });
+    surface(redRug, 0, 0, 5.6, D * 2, 0.024);
+    for (const z of [-D + 10, D - 10]) surface(redRug, 0, z, W * 2, 4.6, 0.035, true);
+    for (const side of [-1, 1]) surface(redRug, side * (W - 7), 0, 4.25, D * 2, 0.022);
+    const sky = texture(256, 512, (g) => {
+      const grad = g.createLinearGradient(0, 0, 0, 512);
+      grad.addColorStop(0, ['#8de1ff', '#45bfe4', '#bb718e', '#121437'][index]);
+      grad.addColorStop(0.6, ['#fffed4', '#fff5a9', '#ffc998', '#4a609f'][index]);
+      grad.addColorStop(1, index === 3 ? '#8dc6c2' : '#9bce92');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 256, 512);
+      if (index === 3)
+        for (let j = 0; j < 90; j++) {
+          g.fillStyle = '#fffbcc';
+          g.beginPath();
+          g.arc(Math.random() * 256, Math.random() * 370, j % 6 ? 1 : 2.4, 0, tau);
+          g.fill();
+        }
+      for (let i = 0; i < 28; i++) {
+        const x = Math.random() * 256;
+        g.fillStyle = index === 3 ? '#253962' : i % 2 ? '#589d95' : '#83b99b';
+        g.beginPath();
+        g.moveTo(x, 320 + Math.random() * 180);
+        g.lineTo(x + 44, 512);
+        g.lineTo(x - 44, 512);
+        g.fill();
+      }
+    });
+    const glass = new T.MeshBasicMaterial({ map: sky });
+    function windowBay(wall, x) {
+      const pos = wall.localToWorld(new T.Vector3(x, 0, 0));
+      const bay = group(wall, x, height(pos.x, pos.z), 0);
+      box(bay, ivory, 0, 4.9, 0.13, 3.8, 5.65, 0.21);
+      box(bay, glass, 0, 4.9, 0.26, 3.5, 5.35, 0.04);
+      box(bay, ivory, 0, 4.9, 0.35, 0.1, 5.4, 0.15);
+      for (const y of [2.05, 4, 5.9, 7.7]) box(bay, ivory, 0, y, 0.35, 3.7, 0.1, 0.15);
+      for (const s of [-1, 1]) {
+        oval(bay, rose, 1.9 * s, 5.95, 0.5, 0.5, 2.1, 0.38).rotation.z = -s * 0.18;
+        oval(bay, rose, s * 2.08, 2.97, 0.5, 0.36, 1.65, 0.35).rotation.z = s * 0.07;
+        oval(bay, gold, s * 2.2, 4.2, 0.53, 0.26, 0.16, 0.29);
+        oval(bay, rose, s * 0.91, 7.65, 0.67, 1.34, 0.53, 0.37).rotation.z = s * 0.18;
+      }
+      oval(bay, gold, 0, 7.9, 0.85, 0.25);
+      for (const s of [-1, 1]) {
+        box(bay, wood, s * 3.1, 4, 0, 0.22, 8, 0.35);
+        oval(bay, gold, s * 3.1, 3.35, 0.4, 0.21, 0.33);
+        oval(bay, light, s * 3.1, 3.96, 0.5, 0.29, 0.45);
+      }
+    }
+    let ceilingMat = index === 2 ? wood : ivory;
+    if (index === 3) {
+      const roof = texture(512, 512, (g, w, h) => {
+        const grad = g.createRadialGradient(w / 2, h / 2, 8, w / 2, h / 2, w * 0.68);
+        grad.addColorStop(0, '#55498a');
+        grad.addColorStop(1, '#121b45');
+        g.fillStyle = grad;
+        g.fillRect(0, 0, w, h);
+        for (let i = 0; i < 115; i++) {
+          const x = Math.random() * w,
+            y = Math.random() * h;
+          g.fillStyle = i % 4 ? '#fffbd9' : '#96dcff';
+          g.beginPath();
+          g.arc(x, y, i % 6 ? 1 : 2.5, 0, tau);
+          g.fill();
+          if (!(i % 6)) {
+            g.fillRect(x - 6, y - 0.5, 12, 1);
+            g.fillRect(x - 0.5, y - 6, 1, 12);
           }
         }
-        g.restore();
-      }
-  });
-  floor.repeat.set(W / 5, D / 5);
-  surface(mat([0xffffff, 0xd7ffef, 0xe7a1ad, 0x899acb][index], 0.5, { map: floor }), 0, 0, W * 2, D * 2, 0);
-  const wallPaper = texture(128, 256, (g) => {
-    g.fillStyle = salon.paper;
-    g.fillRect(0, 0, 128, 256);
-    g.fillStyle = '#fff7de38';
-    g.fillRect(22, 0, 84, 256);
-    for (let y = 32; y < 256; y += 64) {
-      g.fillStyle = '#fff5cb85';
-      g.beginPath();
-      g.moveTo(64, y - 13);
-      g.lineTo(71, y);
-      g.lineTo(64, y + 13);
-      g.lineTo(57, y);
-      g.fill();
+      });
+      roof.repeat.set(4, 4);
+      ceilingMat = new T.MeshBasicMaterial({ map: roof });
     }
-  });
-  wallPaper.repeat.set(36, 6);
-  const paper = mat(0xffffff, 1, { map: wallPaper });
-  const carpet = texture(512, 1024, (g, w, h) => {
-    g.fillStyle = salon.rug;
-    g.fillRect(0, 0, w, h);
-    for (const x of [18, 42, 470, 494]) {
-      g.fillStyle = '#ffcb73';
-      g.fillRect(x, 0, 3, h);
-    }
-    for (let y = 0; y < h; y += 64)
-      for (const x of [32, 480, 88, 424, 256]) {
-        g.save();
-        g.translate(x, y + 32);
-        g.rotate(Math.PI / 4);
-        g.fillStyle = x === 32 || x === 480 ? '#ffd68a' : '#ffffff30';
-        g.fillRect(-6, -6, 12, 12);
-        g.restore();
+    box(fixed, ceilingMat, 0, ceiling, 0, W * 2, 0.2, D * 2);
+    for (let i = 0; i < 4; i++) {
+      const wall = group(scene);
+      wall.rotation.y = (i * Math.PI) / 2;
+      wall.translateZ(i % 2 ? -W : -D);
+      const length = i % 2 ? 2 * D : 2 * W,
+        n = Math.floor(length / 6.5);
+      box(wall, paper, 0, ceiling / 2, -0.15, length, ceiling, 0.3);
+      for (let j = 0; j < n; j++) {
+        const x = (j - (n - 1) / 2) * 6.5;
+        const pos = wall.localToWorld(new T.Vector3(x, 0, 0));
+        const y = height(pos.x, pos.z);
+        windowBay(wall, x);
+        box(wall, wood, x, y - 1, 0, 6.51, 5.72, 0.12);
+        for (const dy of [1.73, 8.35, 9.5]) box(wall, gold, x, y + dy, 0.1, 6.5, 0.15, 0.21);
+        for (const dx of [-2, 0, 2]) box(wall, gold, x + dx, y + 0.88, 0.09, 0.045, 1.56, 0.04);
       }
-  });
-  carpet.repeat.y = D / 4;
-  const redRug = mat(0xffffff, 1, { map: carpet });
-  surface(redRug, 0, 0, 5.6, D * 2, 0.024);
-  for (const z of [-D + 10, D - 10]) surface(redRug, 0, z, W * 2, 4.6, 0.035, true);
-  for (const side of [-1, 1]) surface(redRug, side * (W - 7), 0, 4.25, D * 2, 0.022);
+      batch(wall);
+    }
+    for (const a of salon.arches) {
+      const arch = group(fixed, a.x, a.y, a.z);
+      arch.rotation.y = Math.PI / 2;
+      for (const s of [-1, 1]) {
+        const foot = height(a.x, a.z - s * 5) - a.y;
+        drum(arch, ivory, s * 5, (foot + 6.9) / 2, 0, 0.62, 7.9 - foot);
+        for (const y of [foot + 0.34, foot + 0.64, 6.8, 7.3]) drum(arch, gold, s * 5, y, 0, 0.73, 0.19);
+        drum(arch, wood, s * 5, foot - 0.11, 0, 0.74, 0.72);
+      }
+      for (let i = 0; i <= 16; i++) {
+        const t = (i * Math.PI) / 16,
+          x = 5 * Math.cos(t),
+          y = 7 + 4 * Math.sin(t);
+        box(arch, i % 2 ? gold : ivory, x, y, 0, 1.13, 1.13, 1.4).rotation.z = t;
+        for (const s of [-1, 1]) oval(arch, light, x, y, s * 0.74, 0.145);
+      }
+      for (const s of [-1, 1]) flower(arch, 0, 11, s * 0.88, 1, pink);
+    }
+    for (const z of [-D + 11, 0, D - 11]) {
+      const c = group(fixed, 0, height(0, z) + 9.8, z);
+      const length = ceiling - c.position.y;
+      drum(c, gold, 0, length / 2, 0, 0.075, length);
+      ring(c, gold, 0, 0, 0, 1.55, 0.09).rotation.x = Math.PI / 2;
+      oval(c, gold, 0, 0, 0, 0.5, 0.83);
+      for (let j = 0; j < 10; j++) {
+        const a = group(c);
+        a.rotation.y = (j * tau) / 10;
+        box(a, gold, 0, 0, 0.78, 0.06, 0.07, 1.54);
+        oval(a, light, 0, 0.32, 1.55, 0.2, 0.34);
+        oval(a, gold, 0, -0.27, 1.55, 0.085, 0.29);
+      }
+      glow(c, 0, 0.2, 0, 5);
+    }
+    for (const s of [-1, 1])
+      for (const z of [-21, -8, 8, 21]) {
+        const vase = group(fixed, s * (W - 1.1), height(s * W, z), z);
+        drum(vase, wood, 0, 0.09, 0, 0.68, 0.18);
+        oval(vase, teal, 0, 0.82, 0, 0.56, 0.92);
+        drum(vase, gold, 0, 1.53, 0, 0.48, 0.12);
+        for (let j = 0; j < 6; j++) {
+          const a = group(vase);
+          a.rotation.y = (j * tau) / 6;
+          oval(a, green, 0, 2, 0.48, 0.24, 0.77, 0.13).rotation.x = 0.74;
+          flower(a, 0, 2.54 + 0.35 * Math.sin(j * 2), 0.5, 0.28, j % 2 ? pink : rose);
+        }
+      }
+    // High landmarks give each wing a distinct silhouette above the route.
+    for (const s of [-1, 1])
+      for (const z of [-D + 10, 0, D - 10]) {
+        const x = s * (W - 3),
+          decor = group(fixed, x, height(x, z), z);
+        if (index === 3) {
+          oval(decor, light, 0, 7, 0, 1.6);
+          for (let j = 0; j < 3; j++)
+            ring(decor, gold, 0, 7, 0, 2.3 + j * 0.58, 0.07).rotation.set(1.05, j * 0.47, 0.65);
+          glow(decor, 0, 7, 0, 10);
+        } else {
+          for (let j = 0; j < 5; j++) {
+            const h = 4.8 + 1.6 * Math.cos(j * 2.3);
+            oval(decor, j % 2 ? pink : rose, 0, h, (j - 2) * 0.9, 0.78, 1.15, 0.78);
+            drum(decor, gold, 0, h / 2, (j - 2) * 0.9, 0.023, h);
+          }
+        }
+      }
+    if (index === 3) for (let z = -D; z < D; z += 7) box(fixed, gold, 0, ceiling - 0.4, z, 2 * W, 0.42, 0.18);
+    if (index === 2)
+      for (const z of [-D + 1, D - 1]) {
+        for (let j = -5; j <= 5; j++) oval(fixed, rose, j * 2.5, height(0, z) + 10, z, 2.9, 1.9, 0.9);
+        for (const s of [-1, 1])
+          for (let i = 0; i < 5; i++) {
+            const x = s * (8 + i);
+            oval(fixed, rose, x, height(x, z) + 6, z, 1.42, 7, 1).rotation.z = -s * 0.12;
+            oval(fixed, gold, x, height(x, z) + 4, z, 1.5, 0.38, 1.05);
+          }
+      }
+    if (index === 3) {
+      orrery = group(scene, 0, height(0, -D + 9) + 8, -D + 9);
+      oval(orrery, light, 0, 0, 0, 2.1);
+      glow(orrery, 0, 0, 0, 13);
+      for (let i = 0; i < 4; i++) {
+        const orbit = group(orrery);
+        orbit.rotation.set(1.02 + i * 0.22, i * 0.67, 0.58 * i);
+        const radius = 3.45 + i * 1.56;
+        ring(orbit, gold, 0, 0, 0, radius, 0.062);
+        oval(orbit, [teal, pink, rose, gold][i], radius, 0, 0, 0.62 + i * 0.14);
+        ring(orbit, ivory, radius, 0, 0, 1.1 + i * 0.17, 0.08).rotation.x = 0.94;
+        for (let j = 0; j < 20; j++)
+          oval(orbit, light, radius * Math.sin((j * tau) / 20), radius * Math.cos((j * tau) / 20), 0, 0.1);
+      }
+      batch(orrery);
+    }
+  }
   // Paint soft contact shadows and afternoon light onto one transparent floor layer.
   const lighting = texture(1280, 1536, (g, w, h) => {
     g.translate(w / 2, h / 2);
@@ -221,6 +438,27 @@ function buildSalon(T, scene, round) {
       g.restore();
     }
     g.shadowBlur = 0;
+    if (index === 1) {
+      // Soft window bars and dappled canopy shadows are painted once, not rendered per light.
+      g.save();
+      g.transform(1, 0.24, 0, 1, 0, 0);
+      g.fillStyle = '#13545c21';
+      for (let i = -40; i < 44; i += 8) g.fillRect(i, -55, 0.32, 110);
+      for (let j = -54; j < 55; j += 7) g.fillRect(-34, j, 68, 0.22);
+      g.restore();
+      for (const s of [-1, 1])
+        for (const x of [13.7, 21.5]) {
+          g.save();
+          g.translate(s * x + 3, s * 8 + 1);
+          g.fillStyle = '#15544220';
+          for (let j = 0; j < 32; j++) {
+            g.beginPath();
+            g.ellipse(3.2 * Math.sin(j * 2.4), 2.6 * Math.cos(j * 0.8), 1.2, 1.5, j, 0, tau);
+            g.fill();
+          }
+          g.restore();
+        }
+    }
     for (const b of [...salon.walls, ...salon.booths, ...salon.friends, ...salon.mirrors]) {
       g.save();
       g.translate(b.x, b.z);
@@ -235,205 +473,6 @@ function buildSalon(T, scene, round) {
   });
   surface(new T.MeshBasicMaterial({ map: lighting, transparent: true, depthWrite: false }), 0, 0, W * 2, D * 2, 0.047);
 
-  const sky = texture(256, 512, (g) => {
-    const grad = g.createLinearGradient(0, 0, 0, 512);
-    grad.addColorStop(0, ['#8de1ff', '#45bfe4', '#bb718e', '#121437'][index]);
-    grad.addColorStop(0.6, ['#fffed4', '#fff5a9', '#ffc998', '#4a609f'][index]);
-    grad.addColorStop(1, index === 3 ? '#8dc6c2' : '#9bce92');
-    g.fillStyle = grad;
-    g.fillRect(0, 0, 256, 512);
-    if (index === 3)
-      for (let j = 0; j < 90; j++) {
-        g.fillStyle = '#fffbcc';
-        g.beginPath();
-        g.arc(Math.random() * 256, Math.random() * 370, j % 6 ? 1 : 2.4, 0, tau);
-        g.fill();
-      }
-    for (let i = 0; i < 28; i++) {
-      const x = Math.random() * 256;
-      g.fillStyle = index === 3 ? '#253962' : i % 2 ? '#589d95' : '#83b99b';
-      g.beginPath();
-      g.moveTo(x, 320 + Math.random() * 180);
-      g.lineTo(x + 44, 512);
-      g.lineTo(x - 44, 512);
-      g.fill();
-    }
-  });
-  const glass = new T.MeshBasicMaterial({ map: sky });
-  function windowBay(wall, x) {
-    const pos = wall.localToWorld(new T.Vector3(x, 0, 0));
-    const bay = group(wall, x, height(pos.x, pos.z), 0);
-    box(bay, ivory, 0, 4.9, 0.13, 3.8, 5.65, 0.21);
-    box(bay, glass, 0, 4.9, 0.26, 3.5, 5.35, 0.04);
-    box(bay, ivory, 0, 4.9, 0.35, 0.1, 5.4, 0.15);
-    for (const y of [2.05, 4, 5.9, 7.7]) box(bay, ivory, 0, y, 0.35, 3.7, 0.1, 0.15);
-    for (const s of [-1, 1]) {
-      oval(bay, rose, 1.9 * s, 5.95, 0.5, 0.5, 2.1, 0.38).rotation.z = -s * 0.18;
-      oval(bay, rose, s * 2.08, 2.97, 0.5, 0.36, 1.65, 0.35).rotation.z = s * 0.07;
-      oval(bay, gold, s * 2.2, 4.2, 0.53, 0.26, 0.16, 0.29);
-      oval(bay, rose, s * 0.91, 7.65, 0.67, 1.34, 0.53, 0.37).rotation.z = s * 0.18;
-    }
-    oval(bay, gold, 0, 7.9, 0.85, 0.25);
-    for (const s of [-1, 1]) {
-      box(bay, wood, s * 3.1, 4, 0, 0.22, 8, 0.35);
-      oval(bay, gold, s * 3.1, 3.35, 0.4, 0.21, 0.33);
-      oval(bay, light, s * 3.1, 3.96, 0.5, 0.29, 0.45);
-    }
-  }
-  let ceilingMat = index === 2 ? wood : ivory;
-  if (index === 1 || index === 3) {
-    const roof = texture(512, 512, (g, w, h) => {
-      const night = index === 3;
-      const grad = g.createRadialGradient(w / 2, h / 2, 8, w / 2, h / 2, w * 0.68);
-      grad.addColorStop(0, night ? '#55498a' : '#e2fff7');
-      grad.addColorStop(1, night ? '#121b45' : '#6dc9e7');
-      g.fillStyle = grad;
-      g.fillRect(0, 0, w, h);
-      if (night)
-        for (let i = 0; i < 115; i++) {
-          const x = Math.random() * w,
-            y = Math.random() * h;
-          g.fillStyle = i % 4 ? '#fffbd9' : '#96dcff';
-          g.beginPath();
-          g.arc(x, y, i % 6 ? 1 : 2.5, 0, tau);
-          g.fill();
-          if (!(i % 6)) {
-            g.fillRect(x - 6, y - 0.5, 12, 1);
-            g.fillRect(x - 0.5, y - 6, 1, 12);
-          }
-        }
-    });
-    roof.repeat.set(4, 4);
-    ceilingMat = new T.MeshBasicMaterial({ map: roof });
-  }
-  box(fixed, ceilingMat, 0, ceiling, 0, W * 2, 0.2, D * 2);
-  for (let i = 0; i < 4; i++) {
-    const wall = group(scene);
-    wall.rotation.y = (i * Math.PI) / 2;
-    wall.translateZ(i % 2 ? -W : -D);
-    const length = i % 2 ? 2 * D : 2 * W,
-      n = Math.floor(length / 6.5);
-    box(wall, paper, 0, ceiling / 2, -0.15, length, ceiling, 0.3);
-    for (let j = 0; j < n; j++) {
-      const x = (j - (n - 1) / 2) * 6.5;
-      const pos = wall.localToWorld(new T.Vector3(x, 0, 0));
-      const y = height(pos.x, pos.z);
-      windowBay(wall, x);
-      box(wall, wood, x, y - 1, 0, 6.51, 5.72, 0.12);
-      for (const dy of [1.73, 8.35, 9.5]) box(wall, gold, x, y + dy, 0.1, 6.5, 0.15, 0.21);
-      for (const dx of [-2, 0, 2]) box(wall, gold, x + dx, y + 0.88, 0.09, 0.045, 1.56, 0.04);
-    }
-    batch(wall);
-  }
-  for (const a of salon.arches) {
-    const arch = group(fixed, a.x, a.y, a.z);
-    arch.rotation.y = Math.PI / 2;
-    for (const s of [-1, 1]) {
-      drum(arch, ivory, s * 5, 2.4, 0, 0.62, 10);
-      for (const y of [1, 6.8, 7.3]) drum(arch, gold, s * 5, y, 0, 0.79, 0.25);
-    }
-    for (let i = 0; i <= 16; i++) {
-      const t = (i * Math.PI) / 16,
-        x = 5 * Math.cos(t),
-        y = 7 + 4 * Math.sin(t);
-      box(arch, i % 2 ? gold : ivory, x, y, 0, 1.13, 1.13, 1.4).rotation.z = t;
-      for (const s of [-1, 1]) oval(arch, light, x, y, s * 0.74, 0.145);
-    }
-    for (const s of [-1, 1]) flower(arch, 0, 11, s * 0.88, 1, pink);
-  }
-  for (const z of [-D + 11, 0, D - 11]) {
-    const c = group(fixed, 0, height(0, z) + 9.8, z);
-    const length = ceiling - c.position.y;
-    drum(c, gold, 0, length / 2, 0, 0.075, length);
-    ring(c, gold, 0, 0, 0, 1.55, 0.09).rotation.x = Math.PI / 2;
-    oval(c, gold, 0, 0, 0, 0.5, 0.83);
-    for (let j = 0; j < 10; j++) {
-      const a = group(c);
-      a.rotation.y = (j * tau) / 10;
-      box(a, gold, 0, 0, 0.78, 0.06, 0.07, 1.54);
-      oval(a, light, 0, 0.32, 1.55, 0.2, 0.34);
-      oval(a, gold, 0, -0.27, 1.55, 0.085, 0.29);
-    }
-    glow(c, 0, 0.2, 0, 5);
-  }
-  function flower(p, x, y, z, r, m) {
-    const f = group(p, x, y, z);
-    for (let j = 0; j < 5; j++) {
-      const a = (tau * j) / 5;
-      mesh(f, petal, m, r * 0.63 * Math.sin(a), r * 0.63 * Math.cos(a), 0, r * 0.56, r * 0.56, r * 0.43);
-    }
-    mesh(f, petal, gold, 0, 0, r * 0.32, r * 0.39, r * 0.39, r * 0.39);
-  }
-  for (const s of [-1, 1])
-    for (const z of [-21, -8, 8, 21]) {
-      const vase = group(fixed, s * (W - 1.1), height(s * W, z), z);
-      drum(vase, wood, 0, 0.09, 0, 0.68, 0.18);
-      oval(vase, teal, 0, 0.82, 0, 0.56, 0.92);
-      drum(vase, gold, 0, 1.53, 0, 0.48, 0.12);
-      for (let j = 0; j < 6; j++) {
-        const a = group(vase);
-        a.rotation.y = (j * tau) / 6;
-        oval(a, green, 0, 2, 0.48, 0.24, 0.77, 0.13).rotation.x = 0.74;
-        flower(a, 0, 2.54 + 0.35 * Math.sin(j * 2), 0.5, 0.28, j % 2 ? pink : rose);
-      }
-    }
-  // High landmarks give each wing a distinct silhouette above the route.
-  const coral = mat(0xe55861),
-    mint = mat(0x80c86d);
-  for (const s of [-1, 1])
-    for (const z of [-D + 10, 0, D - 10]) {
-      const x = s * (W - 3),
-        decor = group(fixed, x, height(x, z), z);
-      if (index === 1) {
-        drum(decor, wood, 0, 3, 0, 0.32, 6);
-        drum(decor, teal, 0, 0.71, 0, 1.16, 1.42);
-        drum(decor, gold, 0, 1.48, 0, 1.3, 0.16);
-        for (let j = 0; j < 14; j++) {
-          const stem = group(decor);
-          stem.rotation.y = j * 2.4;
-          oval(stem, j % 3 ? green : mint, 0, 5 + (j % 4), 1.38, 1.12, 0.41, 2.54).rotation.x = 0.37;
-          oval(stem, coral, 0, 4.35 + (j % 4), 1.83, 0.34);
-        }
-      } else if (index === 3) {
-        oval(decor, light, 0, 7, 0, 1.6);
-        for (let j = 0; j < 3; j++) ring(decor, gold, 0, 7, 0, 2.3 + j * 0.58, 0.07).rotation.set(1.05, j * 0.47, 0.65);
-        glow(decor, 0, 7, 0, 10);
-      } else {
-        for (let j = 0; j < 5; j++) {
-          const h = 4.8 + 1.6 * Math.cos(j * 2.3);
-          oval(decor, j % 2 ? pink : rose, 0, h, (j - 2) * 0.9, 0.78, 1.15, 0.78);
-          drum(decor, gold, 0, h / 2, (j - 2) * 0.9, 0.023, h);
-        }
-      }
-    }
-  if (index === 1 || index === 3)
-    for (let z = -D; z < D; z += 7) box(fixed, gold, 0, ceiling - 0.4, z, 2 * W, 0.42, 0.18);
-  if (index === 2)
-    for (const z of [-D + 1, D - 1]) {
-      for (let j = -5; j <= 5; j++) oval(fixed, rose, j * 2.5, height(0, z) + 10, z, 2.9, 1.9, 0.9);
-      for (const s of [-1, 1])
-        for (let i = 0; i < 5; i++) {
-          const x = s * (8 + i);
-          oval(fixed, rose, x, height(x, z) + 6, z, 1.42, 7, 1).rotation.z = -s * 0.12;
-          oval(fixed, gold, x, height(x, z) + 4, z, 1.5, 0.38, 1.05);
-        }
-    }
-  if (index === 3) {
-    orrery = group(scene, 0, height(0, -D + 9) + 8, -D + 9);
-    oval(orrery, light, 0, 0, 0, 2.1);
-    glow(orrery, 0, 0, 0, 13);
-    for (let i = 0; i < 4; i++) {
-      const orbit = group(orrery);
-      orbit.rotation.set(1.02 + i * 0.22, i * 0.67, 0.58 * i);
-      const radius = 3.45 + i * 1.56;
-      ring(orbit, gold, 0, 0, 0, radius, 0.062);
-      oval(orbit, [teal, pink, rose, gold][i], radius, 0, 0, 0.62 + i * 0.14);
-      ring(orbit, ivory, radius, 0, 0, 1.1 + i * 0.17, 0.08).rotation.x = 0.94;
-      for (let j = 0; j < 20; j++)
-        oval(orbit, light, radius * Math.sin((j * tau) / 20), radius * Math.cos((j * tau) / 20), 0, 0.1);
-    }
-    batch(orrery);
-  }
   // Batch repeated static details by geometry and material.
 
   function batch(parent) {
@@ -461,37 +500,25 @@ function buildSalon(T, scene, round) {
   }
   batch(fixed);
   const props = [];
-  function prop(info, w, h) {
+  function prop(info) {
     const g = group(scene, info.x, info.y, info.z);
-    props.push({ g, box: { x: info.x, z: info.z, w, h } });
+    props.push(g);
     return g;
   }
-  const panelArt = texture(192, 384, (g, w, h) => {
-    g.fillStyle = '#' + salon.trim.toString(16).padStart(6, '0');
-    g.fillRect(0, 0, w, h);
-    g.strokeStyle = '#ffcb6e';
-    g.lineWidth = 3;
-    g.strokeRect(7, 7, w - 14, h - 14);
-    g.lineWidth = 1;
-    g.strokeRect(12, 12, w - 24, h - 24);
-    g.translate(w / 2, h * 0.66);
-    g.fillStyle = '#ffe2a3';
-    g.strokeStyle = '#ffdb82';
-    g.lineWidth = 2;
-    if (index === 1) {
-      for (let j = -1; j <= 1; j++) {
-        g.beginPath();
-        g.moveTo(0, 82);
-        g.quadraticCurveTo(j * 18, 32, j * 48, -70);
-        g.stroke();
-        for (let i = 0; i < 6; i++) {
-          const s = i % 2 ? 1 : -1;
-          g.beginPath();
-          g.ellipse(j * (i * 6 + 5) + s * 9, 48 - i * 20, 7, 17, s * 0.68, 0, tau);
-          g.fill();
-        }
-      }
-    } else {
+  const panelArt =
+    index !== 1 &&
+    texture(192, 384, (g, w, h) => {
+      g.fillStyle = '#' + salon.trim.toString(16).padStart(6, '0');
+      g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#ffcb6e';
+      g.lineWidth = 3;
+      g.strokeRect(7, 7, w - 14, h - 14);
+      g.lineWidth = 1;
+      g.strokeRect(12, 12, w - 24, h - 24);
+      g.translate(w / 2, h * 0.66);
+      g.fillStyle = '#ffe2a3';
+      g.strokeStyle = '#ffdb82';
+      g.lineWidth = 2;
       for (let j = 0; j < (index === 3 ? 8 : 6); j++) {
         g.beginPath();
         g.moveTo(0, -68);
@@ -503,20 +530,51 @@ function buildSalon(T, scene, round) {
       g.beginPath();
       g.arc(0, 0, 11, 0, tau);
       g.fill();
-    }
-  });
-  const panels = mat(0xffffff, 0.8, { map: panelArt });
+    });
+  const panels = panelArt && mat(0xffffff, 0.8, { map: panelArt });
+  const seascape = panelArt && new T.MeshBasicMaterial({ map: coastPainting(texture, panelArt.image, index === 3) });
+  const garden =
+    index === 1
+      ? buildGarden(T, scene, salon, {
+          mat,
+          texture,
+          group,
+          mesh,
+          oval,
+          drum,
+          box,
+          ring,
+          flower,
+          glow,
+          prop,
+          batch,
+          height,
+          gold,
+          ivory,
+          teal,
+          green,
+          light,
+          pink,
+        })
+      : null;
+  // Group static details by wing. Long partitions and their end caps always render together.
+  const sections = [group(scene), group(scene), group(scene)];
+  props.push(...sections);
   for (const b of salon.walls) {
-    const g = prop(b, b.w, b.h);
-    box(g, wood, 0, 0.06, 0, b.w * 2, 0.12, b.h * 2);
+    if (b.fountain || b.bed || (index === 1 && b.hedge)) continue;
+    const g = group(sections[b.partition ? (b.x < 0 ? 0 : 2) : 1], b.x, b.y, b.z);
+    const drop = b.y - b.bottom;
+    box(g, wood, 0, (0.12 - drop) / 2, 0, b.w * 2, drop + 0.12, b.h * 2);
+    if (drop > 0.26) box(g, gold, 0, 0.082, 0, b.w * 2 + 0.02, 0.05, b.h * 2 + 0.02);
     if (b.partition) {
-      box(g, paper, 0, 2, 0, 1.1, 14, b.h * 2);
-      for (const y of [1.3, 8.55, 9]) box(g, gold, 0, y, 0, 1.22, 0.19, b.h * 2);
-      for (let z = -b.h + 1; z < b.h; z += 3.4) {
+      box(g, paper, 0, 4.5, 0, 1.1, 9, b.h * 2);
+      for (const y of [8.55, 9]) box(g, gold, 0, y, 0, 1.22, 0.19, b.h * 2);
+      for (let z = -b.h + 1.4; z <= b.h - 1.23; z += 3.4) {
         const dy = height(b.x, b.z + z) - b.y;
         for (const s of [-1, 1]) {
           box(g, wood, s * 0.61, dy + 3.3, z, 0.21, 5.95, 2.48);
-          box(g, panels, s * 0.68, dy + 3.3, z, 0.16, 5.6, 2.17);
+          const painting = b.z < -D + 5 && b.x * s < 0;
+          box(g, painting ? seascape : panels, s * 0.68, dy + 3.3, z, 0.16, 5.6, 2.17);
           oval(g, light, s * 0.88, dy + 4.4, z, 0.26, 0.45, 0.26);
           oval(g, gold, s * 0.87, dy + 3.85, z, 0.29, 0.12, 0.29);
         }
@@ -525,8 +583,7 @@ function buildSalon(T, scene, round) {
       box(g, wood, 0, 1.3, 0, b.w * 2, 3.8, 1);
       box(g, gold, 0, 3.22, 0, b.w * 2, 0.2, 1.08);
       for (let i = -b.w + 1; i <= b.w; i += 2) {
-        if (index === 1) oval(g, green, i, 2.43, 0, 1.5, 1.67, 0.88);
-        else box(g, rose, i, 1.65, 0, 1.85, 2.77, 1.08);
+        box(g, rose, i, 1.65, 0, 1.85, 2.77, 1.08);
         for (const s of [-1, 1]) flower(g, i, 2, s * 0.79, 0.42, pink);
       }
     } else if (b.low) {
@@ -548,48 +605,26 @@ function buildSalon(T, scene, round) {
         }
       }
     }
-    batch(g);
   }
-  const curtains = new T.CylinderGeometry(1.54, 1.64, 3.6, 64, 1, true, 1, tau - 2);
-  const verts = curtains.attributes.position;
-  for (let i = 0; i < verts.count; i++) {
-    const k = 1 + 0.06 * Math.sin(((i % 65) * Math.PI) / 2);
-    verts.setXYZ(i, verts.getX(i) * k, verts.getY(i), verts.getZ(i) * k);
-  }
-  curtains.computeVertexNormals();
-  teal.side = T.DoubleSide;
-  for (const b of salon.booths) {
-    const g = prop(b, 1.6, 1.6);
-    g.rotation.y = b.x > 0 ? -Math.PI / 2 : Math.PI / 2;
-    mesh(g, curtains, teal, 0, 1.86, 0);
-    drum(g, gold, 0, 3.66, 0, 1.7, 0.18);
-    drum(g, teal, 0, 0.04, 0, 1.86, 0.04);
-    for (let j = 0; j < 14; j++)
-      oval(g, gold, 1.55 * Math.cos((j * tau) / 14), 3.49, 1.55 * Math.sin((j * tau) / 14), 0.16, 0.25);
-    batch(g);
-  }
-  const glassTex = texture(256, 512, (g) => {
-    const f = g.createLinearGradient(0, 0, 256, 512);
-    ['#48cdec', '#bdffff', '#96dcff', '#ffffff', '#68bddf', '#c0f6ff'].forEach((v, i) => f.addColorStop(i / 5, v));
-    g.fillStyle = f;
-    g.fillRect(0, 0, 256, 512);
-  });
-  const silver = new T.MeshBasicMaterial({ map: glassTex });
-  const mirrors = salon.mirrors.map((b) => {
-    const g = b.x ? prop(b, 0.36, 1.45) : prop(b, 1.45, 0.36);
-    g.rotation.y = b.x ? (-Math.sign(b.x) * Math.PI) / 2 : 0;
-    oval(g, silver, 0, 2.13, 0, 1.22, 1.86, 0.14);
-    ring(g, gold, 0, 2.13, 0, 1.23, 0.135).scale.y = 1.5;
-    for (const s of [-1, 1]) {
-      drum(g, gold, s * 1.34, 1.22, 0, 0.07, 2.44);
-      oval(g, wood, s * 1.34, 0.12, 0, 0.19, 0.12, 0.6);
-      flower(g, 0.43 * s, 3.96, 0, 0.22, pink);
-    }
-    flower(g, 0, 4.11, 0, 0.32, rose);
-    const halo = ring(g, light, 0, 0.07, 0, 2.12, 0.045);
-    halo.rotation.x = Math.PI / 2;
-    batch(g);
-    return halo;
+  sections.forEach(batch);
+  const { mirrorHighlights, boothCurtains } = buildFittings(T, salon, {
+    mat,
+    texture,
+    group,
+    mesh,
+    oval,
+    drum,
+    flower,
+    glow,
+    prop,
+    batch,
+    height,
+    gold,
+    ivory,
+    wood,
+    pink,
+    rose,
+    green,
   });
   // Scalloped lace is drawn into a single map for every skirt and the veil.
   const lace = texture(512, 256, (g, w, h) => {
@@ -703,7 +738,7 @@ function buildSalon(T, scene, round) {
     return g;
   }
   const stands = dresses.map((d) => {
-    const g = prop(d, 1, 1);
+    const g = prop(d);
     drum(g, gold, 0, 0.105, 0, 1.29, 0.21);
     drum(g, ivory, 0, 0.22, 0, 1.23, 0.08);
     drum(g, wood, 0, 0.64, 0, 0.054, 0.78);
@@ -834,13 +869,15 @@ function buildSalon(T, scene, round) {
   friend.g.scale.setScalar(1.94);
   bard.g.scale.setScalar(1.42);
   salon.friends.forEach((f, i) => {
-    const g = prop(f, 1, 1);
+    const g = prop(f);
     drum(g, teal, 0, 0.37, 0, 1, 0.74);
     drum(g, gold, 0, 0.74, 0, 1.04, 0.08);
     put(g, friendModels[i].g, 0, i ? 0.78 : 1.75, 0);
   });
   return {
     orrery,
+    garden,
+    boothCurtains,
     lights,
     feathers,
     mi,
@@ -851,7 +888,7 @@ function buildSalon(T, scene, round) {
     friendModels,
     props,
     stands,
-    mirrors,
+    mirrorHighlights,
     veil,
     sleeves,
   };

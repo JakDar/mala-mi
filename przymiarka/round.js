@@ -27,7 +27,7 @@ const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
 // Segment vs. rectangular obstacle, with optional clearance for a moving character.
-function intersects(a, b, box, pad = 0) {
+function entryFraction(a, b, box, pad = 0) {
   let lo = 0,
     hi = 1;
   for (const axis of ['x', 'z']) {
@@ -35,7 +35,7 @@ function intersects(a, b, box, pad = 0) {
       c = box[axis] - a[axis],
       half = (axis === 'x' ? box.w : box.h) + pad;
     if (Math.abs(d) < 1e-6) {
-      if (Math.abs(c) > half) return false;
+      if (Math.abs(c) > half) return Infinity;
     } else {
       const t1 = (c - half) / d,
         t2 = (c + half) / d;
@@ -43,7 +43,40 @@ function intersects(a, b, box, pad = 0) {
       hi = Math.min(hi, Math.max(t1, t2));
     }
   }
-  return lo <= hi;
+  return lo <= hi ? lo : Infinity;
+}
+
+const intersects = (a, b, box, pad = 0) => entryFraction(a, b, box, pad) !== Infinity;
+
+// Shorten the boom before it enters a solid, never remove the thing in front of it.
+function cameraDistance(level, player, back, round) {
+  const dx = -Math.sin(player.yaw),
+    dz = Math.cos(player.yaw);
+  const end = { x: player.x + dx * back, z: player.z + dz * back };
+  let fraction = 1;
+  for (const b of round ? round.cameraBlocks : level.solids) {
+    if (b.top < player.y + 1.23 || (b.booth && b.booth === round?.booth)) continue;
+    if (b.dress && (b.dress === round.worn || round.photos.includes(b.dress))) continue;
+    if (b.booth && (player.z - b.z) * b.door >= b.h && dz * b.door > 0) continue;
+    fraction = Math.min(fraction, entryFraction(player, end, b, 0.2));
+  }
+  if (dx) fraction = Math.min(fraction, (Math.sign(dx) * (level.w - 0.46) - player.x) / (back * dx));
+  if (dz) fraction = Math.min(fraction, (Math.sign(dz) * (level.d - 0.46) - player.z) / (back * dz));
+  return Math.max(0.12, back * fraction);
+}
+
+function portraitYaw(level, p) {
+  let best = 0,
+    space = -1;
+  for (const yaw of [0, Math.PI, Math.PI / 2, -Math.PI / 2]) {
+    const reach = cameraDistance(level, { ...p, yaw }, 3.86);
+    if (reach > space) {
+      space = reach;
+      best = yaw;
+    }
+    if (space >= 3.86) break;
+  }
+  return best;
 }
 
 const chapters = [
@@ -66,22 +99,25 @@ const chapters = [
   },
   {
     name: 'Oranżeria',
-    w: 38,
-    d: 44,
-    seconds: 153,
-    target: 80,
+    w: 34,
+    d: 42,
+    seconds: 128,
+    target: 63,
     heights: [
-      [-25, 6],
-      [-8, 0],
+      [-26, 5],
+      [-10, 0],
       [12, 0],
-      [25, 4],
+      [27, 3],
     ],
-    wing: 4,
-    rug: '#126667',
-    paper: '#a0e3c2',
+    wing: 0,
     trim: 0x16877d,
     fog: 0xc2eadb,
-    tip: 'Każda suknia ma swoje lustro. Złota strzałka wskaże drogę.',
+    tip: 'Mama już tu jest. Dobrze, że zna tylko długą drogę!',
+    guide: [
+      'Zrób zdjęcia w sześciu sukniach. Wybierz dowolne lustro.',
+      'Użyj zrywu pod kwiatową bramą. Wyskoczysz z drugiej w tym samym kolorze.',
+      'Wskocz na gwiazdę, żeby przelecieć nad żywopłotem. W kabinie zgubisz Mamę.',
+    ],
     names: ['Piwonia', 'Konwalia', 'Mimoza', 'Irys', 'Magnolia', 'Fuksja'],
     colors: [0xffabc8, 0xafffe7, 0xffd15e, 0xb6abff, 0xffffda, 0xfa6da7],
   },
@@ -102,7 +138,7 @@ const chapters = [
     paper: '#c889ac',
     trim: 0x95163a,
     fog: 0xe49eac,
-    tip: 'W świetle reflektora Mama Cię wypatrzy. Przekradnij się na palcach.',
+    tip: 'Teraz każda suknia ma własne lustro. Szukaj złotej ramy i unikaj reflektorów.',
     names: ['Primadonna', 'Tiulowa', 'Złocista', 'Aksamitna', 'Satynowa', 'Karminowa'],
     colors: [0xff6d8d, 0x8feaff, 0xffb538, 0xa97bdf, 0xf6d9cd, 0xde4052],
   },
@@ -123,7 +159,7 @@ const chapters = [
     paper: '#56699a',
     trim: 0x433988,
     fog: 0x6373ae,
-    tip: 'Suknie czekają na podestach. Po złote piórka wybij się z gwiazdy.',
+    tip: 'Wskocz na podest po suknię. Strzałka zaprowadzi Cię do jej lustra.',
     names: ['Jutrzenka', 'Kometa', 'Słoneczny pył', 'Mgławica', 'Księżycowa', 'Zorza'],
     colors: [0xffa5aa, 0x6bbaff, 0xffdd85, 0xab8bff, 0xc0e2ff, 0x69ffd5],
   },
@@ -145,61 +181,123 @@ function makeLevel(index) {
   if (level.mode) return adventureLevel(level);
   const { w, d } = level;
   const at = (x, z) => ({ x, z, y: ground(level, x, z) });
+  const booth = (x, z, door = 1) => ({ ...at(x, z), door });
   const walls = [],
     arches = [],
     pads = [at(0, d - 22)];
-  // Three passages through each of the two gallery walls.
-  for (const s of [-1, 1]) {
-    const x = s * 14;
-    const middle = index ? s * (index === 2 ? -7 : 6) : 0;
-    let start = -d;
-    for (const end of [-d + 5, middle - 5, d - 15, d]) {
-      walls.push({ ...at(x, (end + start) / 2), w: 0.6, h: (end - start) / 2, partition: true });
-      if (end < d) arches.push(at(x, end + 5));
-      start = end + 10;
+  let slots;
+  level.portals = [];
+  if (index === 1) {
+    // Open terraces around a central fountain, with two pairs of diagonal shortcuts.
+    walls.push({ ...at(0, 0), w: 3.3, h: 3.3, fountain: true });
+    level.bottle = at(0.94, 2.63);
+    pads[0] = at(0, 8);
+    for (const s of [-1, 1]) {
+      walls.push({ ...at(s * 18, s * 8), w: 6, h: 1.12, hedge: true });
+      walls.push({ ...at(s * 8, -s * 18), w: 5.25, h: 1.03, bed: true });
+      walls.push({ ...at(s * 22, -s * 25), w: 3.5, h: 1.06, bed: true });
+      walls.push({ ...at(s * 15, -s * 1), w: 0.68, h: 2, low: true });
+      pads.push(at(s * 18, s * 15));
+      const flowers = { violet: s > 0, name: s > 0 ? 'Fiołkowy skrót' : 'Różany skrót' };
+      level.portals.push({ ...at(-26, s * 16), ...flowers }, { ...at(26, -s * 16), ...flowers });
     }
-    const lane = s * (w - 9);
-    const gateZ = (index % 2 ? -s : s) * Math.round(d * 0.35);
-    pads.push(at(lane, gateZ + Math.sign(gateZ) * 7));
-    walls.push({ ...at(lane, gateZ), w: 8, h: 0.52, hedge: true });
-    walls.push({ ...at(s * 6, s * 9), w: 3, h: 0.48 });
-    walls.push({ ...at(lane, -gateZ), w: 3, h: 0.48 });
-    walls.push({ ...at(s * 6, -s * (d - 11)), w: 0.65, h: 2, low: true });
-    walls.push({ ...at(s * 19, middle), w: 0.65, h: 2, low: true });
+    slots = [at(-11, 31), at(12, 28), at(-26, -2), at(26, 2), at(-14, -32), at(12, -34)];
+    level.booths = [
+      booth(-9, 6),
+      booth(9, -6, -1),
+      booth(-22, -32),
+      booth(23, 32, -1),
+      booth(-28, 8),
+      booth(28, -8, -1),
+    ];
+    level.friends = [at(-6, -36), at(6, 33)];
+    level.mirrors = [at(0, 22), at(-26, 29), at(26, -29), at(0, -28)];
+    level.route = [at(-6, 1), at(-23, 20), at(0, 34), at(27, 10), at(6, -33), at(-27, -24)];
+  } else {
+    // Three passages through each of the two gallery walls.
+    for (const s of [-1, 1]) {
+      const x = s * 14;
+      const middle = index ? s * (index === 2 ? -7 : 6) : 0;
+      let start = -d;
+      for (const end of [-d + 5, middle - 5, d - 15, d]) {
+        walls.push({ ...at(x, (end + start) / 2), w: 0.71, h: (end - start) / 2, partition: true });
+        if (end < d) arches.push(at(x, end + 5));
+        start = end + 10;
+      }
+      const lane = s * (w - 9);
+      const gateZ = (index % 2 ? -s : s) * Math.round(d * 0.35);
+      pads.push(at(lane, gateZ + Math.sign(gateZ) * 7));
+      walls.push({ ...at(lane, gateZ), w: 8, h: 0.52, hedge: true });
+      walls.push({ ...at(s * 6, s * 9), w: 3, h: 0.48 });
+      walls.push({ ...at(lane, -gateZ), w: 3, h: 0.48 });
+      walls.push({ ...at(s * 6, -s * (d - 11)), w: 0.65, h: 2, low: true });
+      walls.push({ ...at(s * 19, middle), w: 0.65, h: 2, low: true });
+    }
+    if (index) {
+      walls.push({ ...at(0, index === 2 ? 0 : -6), w: 6, h: 0.5, hedge: true });
+      for (const s of [-1, 1]) walls.push({ ...at(s * 6, s * (d - 18)), w: 3, h: 0.48 });
+    }
+    slots = [at(0, d - 15), at(-w + 6, d - 9), at(w - 6, d - 10), at(-w + 6, -d + 9), at(0, -d + 6), at(w - 6, -d + 9)];
+    level.booths = [
+      booth(-9, 6),
+      booth(9, -10, -1),
+      booth(-w + 6, 3),
+      booth(w - 6, -3, -1),
+      booth(-11, -d + 14),
+      booth(11, d - 6, -1),
+    ];
+    level.friends = [at(-7, -d + 5), at(7, d - 10)];
+    level.mirrors = [at(0, index ? 9 : 0), at(-w + 5, -6), at(w - 5, 6), at(10, -d + 9)];
+    level.route = [at(0, -14), at(-w + 7, 0), at(0, d - 7), at(w - 7, 0), at(0, -d + 9), at(-w + 8, -d + 8)];
   }
-  if (index) {
-    walls.push({ ...at(0, index === 2 ? 0 : -6), w: 6, h: 0.5, hedge: true });
-    for (const s of [-1, 1]) walls.push({ ...at(s * 6, s * (d - 18)), w: 3, h: 0.48 });
-  }
-  const slots = [
-    at(0, d - 15),
-    at(-w + 6, d - 9),
-    at(w - 6, d - 10),
-    at(-w + 6, -d + 9),
-    at(0, -d + 6),
-    at(w - 6, -d + 9),
-  ];
   level.slots = slots;
   level.walls = walls;
-  for (const b of walls) b.top = b.partition ? Infinity : b.y + (b.low ? 1 : b.hedge && index === 1 ? 4.1 : 3.45);
+  for (const b of walls) {
+    // Each footprint can cross multiple ramp seams. Sample every extremum, not just the centre.
+    const zs = [b.z - b.h, b.z + b.h, ...level.heights.map(([z]) => z).filter((z) => Math.abs(z - b.z) < b.h)];
+    const ys = zs.flatMap((z) =>
+      [b.x - b.w, b.x + b.w, clamp(0, b.x - b.w, b.x + b.w)].map((x) => ground(level, x, z))
+    );
+    b.bottom = Math.min(...ys) - 0.08;
+    b.y = Math.max(...ys);
+    b.top = b.partition
+      ? Infinity
+      : b.y + (b.low ? 1 : b.bed ? 1.54 : b.fountain ? 4.7 : b.hedge && index === 1 ? 4.1 : 3.45);
+  }
   level.arches = arches;
   level.start = at(0, d - 6);
-  level.booths = [at(-9, 6), at(9, -10), at(-w + 6, 3), at(w - 6, -3), at(-11, -d + 14), at(11, d - 6)];
-  level.friends = [at(-7, -d + 5), at(7, d - 10)];
-  level.mirrors = [at(0, index ? 9 : 0), at(-w + 5, -6), at(w - 5, 6), at(10, -d + 9)];
-  level.mirrors.forEach((m, i) => (m.name = ['Wielkie lustro', 'Lewe lustro', 'Prawe lustro', 'Górne lustro'][i]));
   level.pads = pads;
-  level.route = [at(0, -14), at(-w + 7, 0), at(0, d - 7), at(w - 7, 0), at(0, -d + 9), at(-w + 8, -d + 8)];
+  level.solids = walls.slice();
+  for (const a of arches) {
+    for (const side of [-1, 1]) level.solids.push({ ...at(a.x, a.z + side * 5), w: 0.64, h: 0.62, top: Infinity });
+  }
+  for (const b of level.booths) {
+    // Open side towards the aisle. Body radius is added in move(), not baked into the shell.
+    for (const s of [-1, 1])
+      level.solids.push({ x: b.x + s * 1.56, z: b.z, w: 0.14, h: 1.6, top: b.y + 3.75, booth: b });
+    level.solids.push({ x: b.x, z: b.z - b.door * 1.49, w: 1.7, h: 0.11, top: b.y + 3.75, booth: b });
+  }
+  level.mirrors.forEach((m, i) => {
+    m.name = ['Wielkie lustro', 'Lewe lustro', 'Prawe lustro', 'Górne lustro'][i];
+    level.solids.push({ ...m, target: m, w: m.x ? 0.38 : 1.53, h: m.x ? 1.53 : 0.38, top: m.y + 4.32 });
+  });
+  for (const f of level.friends) level.solids.push({ ...f, target: f, w: 0.91, h: 0.91, top: f.y + 3.75 });
   level.spots = index >= 2 ? [at(0, d - 17), at(0, -d + 12), at(-w + 8, -10), at(w - 8, 11)] : [];
   level.platforms = slots.filter(
-    (_, i) => index === 3 || (index === 2 && i !== 0) || (index === 1 && (i === 1 || i === 5)) || i === 3
+    (_, i) => index === 3 || (index === 2 && i !== 0) || (index === 1 && i === 2) || i === 3
   );
   for (const a of level.platforms) {
     a.rise = 1.48;
     a.y += a.rise;
   }
-  level.corners = walls
+  // Route around each booth and wall as a whole; keep a waypoint in the doorway for exits.
+  const outlines = walls.map((b) => (b.partition ? { ...b, h: b.h + 0.62 } : b));
+  const canopies = level.booths.map((b) => ({ ...b, booth: b, w: 1.7, h: 1.6, top: b.y + 3.75 }));
+  level.cameraBlocks = level.solids.filter((b) => !b.booth).concat(canopies);
+  outlines.push(...canopies, ...level.solids.filter((b) => b.target));
+  level.corners = outlines
     .flatMap((b) => [-1, 1].flatMap((i) => [-1, 1].map((j) => at(b.x + i * (b.w + 0.7), b.z + j * (b.h + 0.7)))))
+    .concat(level.booths.map((b) => at(b.x, b.z + b.door * 2.35)))
     .filter((c) => Math.abs(c.x) < w - 0.99 && Math.abs(c.z) < d - 0.99 && clear(level, c, c));
   const edges = (level.edges = level.corners.map((a) =>
     level.corners.map((b) => (clear(level, a, b) ? distance(a, b) : Infinity))
@@ -210,7 +308,7 @@ function makeLevel(index) {
   return level;
 }
 
-const clear = (level, a, b) => !level.walls.some((w) => intersects(a, b, w, 0.48));
+const clear = (level, a, b) => !level.solids.some((w) => w.target !== a && w.target !== b && intersects(a, b, w, 0.48));
 function waypoint(level, a, b) {
   if (clear(level, a, b)) return b;
   const ends = level.corners.map((c) => (clear(level, c, b) ? distance(c, b) : Infinity));
@@ -235,7 +333,7 @@ const overlaps = (p, b) => Math.abs(p.x - b.x) < b.w + 0.49 - 1e-7 && Math.abs(p
 function move(level, p, dx, dz) {
   for (const axis of ['x', 'z']) {
     p[axis] += axis === 'x' ? dx : dz;
-    for (const b of level.walls) {
+    for (const b of level.solids) {
       if (p.y >= b.top - 0.04) continue;
       if (overlaps(p, b)) {
         const extent = axis === 'x' ? b.w : b.h;
@@ -255,20 +353,32 @@ function newRound(level = makeLevel(0), random = Math.random) {
     [order[i], order[j]] = [order[j], order[i]];
   }
   const dresses = designs.map((design, i) => {
-    const slot = order[i],
-      side = Math.sign(level.slots[slot].x);
-    const possible = level.mirrors.filter((m) => Math.sign(m.x) !== side && distance(m, level.slots[slot]) > 23);
+    const slot = level.slots[order[i]];
+    const possible =
+      level.index < 2
+        ? []
+        : level.mirrors.filter((m) => Math.sign(m.x) !== Math.sign(slot.x) && distance(m, slot) > 23);
     return {
       ...design,
-      ...level.slots[slot],
+      ...slot,
       name: level.names?.[i] || design.name,
       color: level.colors?.[i] || design.color,
-      mirror: level.index ? possible[Math.floor(random() * possible.length)] : null,
+      mirror: level.index >= 2 ? possible[Math.floor(random() * possible.length)] : null,
     };
   });
   return {
     level,
     dresses,
+    cameraBlocks: level.cameraBlocks.concat(
+      dresses.map((d) => ({
+        x: d.x,
+        z: d.z,
+        w: d.width * 2,
+        h: d.width * 2,
+        top: d.y + 2.85,
+        dress: d,
+      }))
+    ),
     player: { ...level.start, yaw: 0, speed: 0, vy: 0, grounded: true, floor: level.start.y },
     mama: { ...level.route[4], yaw: Math.PI },
     left: level.seconds,
@@ -291,6 +401,8 @@ function newRound(level = makeLevel(0), random = Math.random) {
     spots: level.spots.map((p) => ({ ...p })),
     sneak: false,
     hidden: false,
+    booth: null,
+    wrongMirror: null,
     chase: 0,
     patrol: 0,
     distraction: 0,
@@ -298,9 +410,13 @@ function newRound(level = makeLevel(0), random = Math.random) {
     pose: 0,
     birds: 0,
     secret: false,
+    letter: false,
     result: null,
     pathTime: 0,
   };
+}
+function activeMirror(r, mirror) {
+  return !!r.worn && (!r.worn.mirror || r.worn.mirror === mirror);
 }
 function targets(r) {
   if (r.worn) return r.worn.mirror ? [r.worn.mirror] : r.level.mirrors;
@@ -316,7 +432,7 @@ function updateMama(r, dt, emit) {
     route = level.route;
   const lit = !r.sneak && r.spots.some((a) => distance(p, a) < 3.1);
   const seen =
-    !level.walls.some((b) => !b.low && intersects(m, p, b)) &&
+    !level.solids.some((b) => !b.low && intersects(m, p, b)) &&
     (d < 2.5 || (d < (r.sneak ? 6 : 19) && Math.abs(angle(bearing(m, p) - m.yaw)) < 0.94));
   const heard = !r.sneak && Math.abs(p.speed) > 2 && d < (r.dash ? 16 : r.worn?.quiet ? 2 : 8);
   if (!r.distraction && !r.safe && !r.hidden && (seen || heard || lit)) {
@@ -357,6 +473,7 @@ function updateMama(r, dt, emit) {
   if (
     !vaulting &&
     distance(m, p) < 1.45 &&
+    !level.solids.some((b) => !b.low && intersects(m, p, b)) &&
     Math.abs(p.y - m.y) < 1.85 &&
     !r.safe &&
     !r.hidden &&
@@ -415,7 +532,17 @@ function run(r, input, dt, emit) {
   }
   let floor = ground(level, p.x, p.z);
   for (const a of level.platforms) if (distance(p, a) <= 2.32 + 0.001 && p.y >= a.y - 0.04) floor = a.y;
-  for (const b of level.walls) if (p.y >= b.top - 0.04 && overlaps(p, b)) floor = Math.max(floor, b.top);
+  for (const b of level.solids) if (p.y >= b.top - 0.04 && overlaps(p, b)) floor = Math.max(floor, b.top);
+  // The canopy acts as a ceiling from inside and a landing surface from above.
+  const booth = level.booths.find((b) => Math.abs(p.x - b.x) < 1.7 && Math.abs(p.z - b.z) < 1.6);
+  const onRoof = booth && p.y >= booth.y + 3.75 - 0.04;
+  if (onRoof) floor = booth.y + 3.75;
+  else if (booth && p.y > booth.y + 1.45) {
+    p.y = booth.y + 1.45;
+    p.vy = Math.min(0, p.vy);
+  }
+  r.booth = booth && !onRoof && Math.abs(p.x - booth.x) < 1.24 ? booth : null;
+  r.hidden = !!r.booth;
   p.floor = floor;
   p.vy -= 32 * dt;
   p.y += p.vy * dt;
@@ -483,12 +610,36 @@ function tick(r, input, dt, emit) {
     a.y = ground(level, a.x, a.z);
   });
   run(r, input, dt, emit);
-  r.hidden = r.sneak && level.booths.some((b) => distance(b, p) < 1.9);
+  if (r.dash) {
+    const gate = level.portals.findIndex((a) => distance(a, p) < 2.05 && Math.abs(a.y - p.y) < 2.9);
+    if (gate >= 0) {
+      // Each consecutive pair shares a flower colour.
+      const exit = level.portals[gate ^ 1];
+      Object.assign(p, {
+        x: exit.x,
+        y: exit.y,
+        z: exit.z,
+        floor: exit.y,
+        vy: 0,
+        grounded: true,
+        speed: 0,
+        yaw: bearing(exit, { x: 0, z: 0 }),
+      });
+      r.dash = r.chase = 0;
+      r.safe = Math.max(2.4, r.safe);
+      emit('portal', 'Mama została po drugiej stronie!');
+    }
+  }
   if (!r.secret && r.sneak && distance(p, level.friends[0]) < 3) {
     r.secret = true;
     r.birds = 10;
     r.score += 500;
     emit('secret', 'Raniuszki nie uciekły! +500');
+  }
+  if (level.bottle && !r.letter && r.sneak && distance(p, level.bottle) < 2.8 && p.y < 1.5) {
+    r.letter = true;
+    r.score += 350;
+    emit('letter', '„Czekam przy latarni. Weź kanapki!” +350');
   }
   level.friends.forEach((f, i) => {
     r.help[i] = Math.max(0, r.help[i] - dt);
@@ -507,22 +658,31 @@ function tick(r, input, dt, emit) {
       r.worn = dress;
       r.shield = !!dress.shield;
       r.cooldown = 0;
-      emit('wear', dress.name + ' · ' + dress.perk);
+      emit('wear', dress.name + ' · ' + dress.perk + (dress.mirror ? ' → ' + dress.mirror.name : ''));
     }
-  } else if (targets(r).some((b) => distance(p, b) < 2.45 && Math.abs(p.y - b.y) < 2.35)) {
-    r.combo = r.chain ? Math.min(r.combo + 1, 5) : 1;
-    r.chain = level.index ? 23 : 16;
-    const points = 250 * r.combo * (r.worn.bonus || 1);
-    r.score += points;
-    r.photos.push(r.worn);
-    r.pose = 0.72;
-    p.speed = 0;
-    r.dash = 0;
-    r.last = { x: p.x, z: p.z };
-    if (!r.distraction) r.chase = 7 + level.index;
-    r.pathTime = 0;
-    emit('photo', '+' + points + '  ×' + r.combo);
-    return;
+  } else {
+    const near = level.mirrors.find((m) => distance(p, m) < 2.45 && Math.abs(p.y - m.y) < 4.4);
+    if (near && r.worn.mirror && near !== r.worn.mirror && r.wrongMirror !== near)
+      emit('hint', r.worn.name + ' → ' + r.worn.mirror.name + ' ze złotą ramą');
+    r.wrongMirror = near || null;
+    if (near && activeMirror(r, near)) {
+      r.wrongMirror = null;
+      r.combo = r.chain ? Math.min(r.combo + 1, 5) : 1;
+      r.chain = level.index ? 23 : 16;
+      const points = 250 * r.combo * (r.worn.bonus || 1);
+      r.score += points;
+      r.photos.push(r.worn);
+      r.pose = 0.72;
+      // Give Mi time to turn away from the solid mirror after the shutter opens.
+      r.safe = Math.max(r.safe, 0.9);
+      p.speed = 0;
+      r.dash = 0;
+      r.last = { x: p.x, z: p.z };
+      if (!r.distraction) r.chase = 7 + level.index;
+      r.pathTime = 0;
+      emit('photo', '+' + points + '  ×' + r.combo);
+      return;
+    }
   }
   updateMama(r, dt, emit);
 }

@@ -26,7 +26,7 @@ function start(T) {
   const rim = new T.DirectionalLight(0xffdee5, 0.88);
   rim.position.set(-5, 3, -4);
   scene.add(rim);
-  let world, room, birds, mi, mama, wardrobe, miShadow, mamaShadow, friendModels, props, stands, mirrors;
+  let world, room, birds, mi, mama, wardrobe, miShadow, mamaShadow, friendModels, props, stands;
   let r,
     salon,
     selected = 0,
@@ -35,6 +35,7 @@ function start(T) {
     time = 0,
     step = 0,
     mamaStep = 0,
+    hallBack = 4.55,
     cameraRise = 0,
     cameraLead = 0,
     toast = 0,
@@ -135,15 +136,15 @@ function start(T) {
       rim.color.set([0xffdee5, 0xd7fff7, 0xff99de, 0x83dcff, 0xd78fff, 0xffd57f, 0x9eefff][index]);
       room = buildSalon(T, world, r);
       birds = !salon.mode && buildBirds(T, world, salon);
-      ({ mi, mama, wardrobe, miShadow, mamaShadow, friendModels, props, stands, mirrors } = room);
+      ({ mi, mama, wardrobe, miShadow, mamaShadow, friendModels, props, stands } = room);
     } else {
       r = newRound(salon);
       stands?.forEach(({ g }, i) => {
         const d = r.dresses[i];
         g.position.set(d.x, d.y, d.z);
-        Object.assign(props.find((prop) => prop.g === g).box, { x: d.x, z: d.z });
       });
     }
+    hallBack = 4.55;
     instructions();
     prepareMarkers();
     photos = [];
@@ -246,7 +247,8 @@ function start(T) {
           r.score +
           ' pkt' +
           (won ? ' · ' + r.elapsed.toFixed(1).replace('.', ',') + ' s' : '') +
-          (r.secret ? '  ·  Raniuszki ♥' : '')
+          (r.secret ? '  ·  Raniuszki ♥' : '') +
+          (r.letter ? '  ·  List z latarni' : '')
         : salon.tip;
     $('guide').hidden = ended;
     $('medals').textContent = objectives
@@ -317,6 +319,9 @@ function start(T) {
     if (e.code === 'KeyM') $('sound').click();
   });
   addEventListener('keyup', (e) => keys.delete(e.code));
+  // A touch that starts in the game must not click the menu revealed on release.
+  for (const surface of [canvas, $('controls')])
+    surface.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
   function stickMove(e) {
     const b = $('pad').getBoundingClientRect();
     const x = e.clientX - b.left - b.width / 2,
@@ -415,6 +420,11 @@ function start(T) {
     petals.instanceMatrix.needsUpdate = true;
   }
   function emit(type, text, at) {
+    if (type === 'portal') {
+      burst(70);
+      [659, 880, 1175].forEach((f, i) => tone(f, i * 0.05));
+      flash = 0.34;
+    }
     if (type === 'water') tone(450, 0.01, 0.095, 0.032, 'triangle');
     if (type === 'splash') {
       burst(17, at);
@@ -454,7 +464,7 @@ function start(T) {
       tone(340, 0.05);
       burst(12);
     }
-    if (['photo', 'wear', 'help', 'escape', 'secret'].includes(type)) {
+    if (['photo', 'wear', 'help', 'escape', 'secret', 'letter'].includes(type)) {
       burst(type === 'photo' ? 90 : 48);
       [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.076, 0.31));
     }
@@ -533,6 +543,9 @@ function start(T) {
     if (gown) gown.rotation.z = 0.064 * Math.sin(step - 0.35) * running;
     mi.dress.rotation.z = 0.07 * Math.sin(step - 0.5) * running;
     if (salon.mode) return room.update(r, time, posing);
+    mi.root.visible = miShadow.visible = posing || !r.hidden;
+    room.boothCurtains.forEach((door, i) => (door.visible = !posing && r.booth === salon.booths[i]));
+    room.garden?.(time, r.letter);
     mama.g.position.set(m.x, m.y + 0.04, m.z);
     mama.g.rotation.y = Math.PI - m.yaw;
     mamaShadow.position.set(m.x, m.y + 0.08, m.z);
@@ -558,7 +571,7 @@ function start(T) {
     friendModels[0].arm.rotation.z = -0.25 + Math.sin(time * 6) * 0.32;
     birds(time, r);
     stands.forEach(({ dress }, i) => (dress.rotation.y = time * 0.8 + i));
-    mirrors.forEach((o, i) => (o.visible = !!r.worn && (!r.worn.mirror || r.worn.mirror === salon.mirrors[i])));
+    room.mirrorHighlights.forEach((o, i) => (o.visible = activeMirror(r, salon.mirrors[i])));
     if (room.orrery) room.orrery.rotation.y = time * 0.26;
     room.feathers.forEach((o, i) => {
       const pad = salon.pads[i];
@@ -613,15 +626,16 @@ function start(T) {
         kz = Math.cos(p.yaw);
       const speed = reduce ? 0 : Math.abs(p.speed);
       camera.fov += ((portrait ? 70 : 60) + Math.min(18, speed * 1.05) - camera.fov) * (1 - Math.exp(-7 * dt));
-      let back = portrait ? 4.65 : 4.55;
-      if (kx) back = Math.min(back, (Math.sign(kx) * (salon.w - 0.35) - p.x) / kx);
-      if (kz) back = Math.min(back, (Math.sign(kz) * (salon.d - 0.35) - p.z) / kz);
-      const high = back < 3.8 ? 3.8 - back : 0;
+      const limit = cameraDistance(salon, p, r.hidden ? 6.6 : portrait ? 4.65 : 4.55, r);
+      // Snap inward on contact. Ease outward when leaving a doorway.
+      hallBack = Math.min(limit, hallBack + dt * 9);
+      const back = hallBack;
+      const high = Math.max(0, 3.8 - back);
       const x = p.x + kx * back,
         z = p.z + kz * back;
       const base = ground(salon, p.x, p.z);
       const focus = base + (p.y - base) * 0.67;
-      camera.position.set(x, Math.max(focus + 3.16 + high * 0.6, ground(salon, x, z) + 2.25), z);
+      camera.position.set(x, Math.max(focus + (r.hidden ? 4.25 : 3.16) + high * 0.6, ground(salon, x, z) + 2.25), z);
       const ahead = ground(salon, p.x - kx * 5, p.z - kz * 5) - base;
       camera.lookAt(p.x - kx * (2.45 - high * 0.45), focus + 1.23 + 0.14 * ahead, p.z - kz * (2.45 - high * 0.45));
       if (!reduce) camera.rotateZ(-input.turn * Math.min(speed, 10) * 0.004);
@@ -629,18 +643,9 @@ function start(T) {
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     if (salon.mode) return;
-    props.forEach(({ g, box }) => {
-      const d = distance(camera.position, box);
-      const structure = box.h > 5;
-      const occluded = !structure && salon.walls.some((b) => b.partition && intersects(camera.position, box, b, -0.2));
-      g.visible =
-        !occluded &&
-        (structure || d < (mobile ? 41 : 56)) &&
-        d > 1.8 &&
-        !intersects(camera.position, mi.root.position, box, 0.12);
-    });
+    // Three.js frustum-culls the architecture. A collected dress is the only removable prop.
     stands.forEach(({ g }, i) => {
-      if (r.photos.includes(r.dresses[i]) || r.worn === r.dresses[i]) g.visible = false;
+      g.visible = !r.photos.includes(r.dresses[i]) && r.worn !== r.dresses[i];
     });
     const behind = Math.abs(angle(bearing(p, r.mama) - p.yaw)) > 2.65;
     mama.g.visible = distance(camera.position, r.mama) > 1.65 && !(behind && distance(p, r.mama) < 5);
@@ -658,14 +663,15 @@ function start(T) {
   ];
   function capture() {
     actors(0);
-    const portrait = new T.PerspectiveCamera(35, 1, 0.1, 80);
+    const portrait = new T.PerspectiveCamera(35, 1, 2.2, 80);
     const p = r.player;
-    portrait.position.set(p.x, p.y + 1.39, p.z + 3.86);
+    const yaw = portraitYaw(salon, p);
+    portrait.position.set(p.x - 3.86 * Math.sin(yaw), p.y + 1.39, p.z + 3.86 * Math.cos(yaw));
     portrait.lookAt(p.x, p.y + 1.02, p.z);
-    const hidden = [...props.map((a) => a.g), mama.g].filter((o) => o.visible);
+    const hidden = [...props, mama.g].filter((o) => o.visible);
     hidden.forEach((o) => (o.visible = false));
     const pose = photoPoses[r.dresses.indexOf(r.worn)];
-    mi.root.rotation.y = 0.2;
+    mi.root.rotation.y = 0.2 - yaw;
     mi.head.rotation.set(0, pose.yaw, pose.tilt);
     mi.root.scale.y = 1;
     mi.armR.rotation.z = 2.1;
@@ -708,16 +714,9 @@ function start(T) {
     goal = guide = null;
     if (salon.mode) return;
     r.dresses.forEach((d) => marker(d, d.name, '#b82053', 3.3, () => !r.worn && !r.photos.includes(d)));
-    salon.mirrors.forEach((m) =>
-      marker(
-        m,
-        r.level.index ? m.name : 'Lustro',
-        '#116e9e',
-        4.6,
-        () => r.worn && (!r.worn.mirror || r.worn.mirror === m)
-      )
-    );
-    salon.booths.forEach((b) => marker(b, 'Kryjówka', '#146657', 4.3, () => true));
+    salon.mirrors.forEach((m) => marker(m, m.name, '#116e9e', 5.25, () => activeMirror(r, m)));
+    salon.booths.forEach((b) => marker(b, 'Kryjówka', '#146657', 4.3, () => !r.hidden));
+    salon.portals.forEach((a) => marker(a, a.name, a.violet ? '#7444a6' : '#b82053', 5, () => true));
     salon.friends.forEach((f, i) => marker(f, i ? 'Włóczykij' : 'Migotka', '#824b97', 3.6, () => !r.help[i]));
   }
   const v = new T.Vector3();
@@ -774,14 +773,16 @@ function start(T) {
       guide = waypoint(salon, p, goal);
       guideTime = r.elapsed + 0.14;
     }
-    const dir = angle(bearing(p, guide) - p.yaw);
+    const cue = r.booth ? { x: r.booth.x, z: r.booth.z + r.booth.door * 2.25 } : guide;
+    const dir = angle(bearing(p, cue) - p.yaw);
     $('arrow').style.transform = 'rotate(' + dir + 'rad)';
     const jump = goal.rise && p.y < goal.y - 0.2 && distance(p, goal) < 9;
     $('goal').textContent =
-      (jump ? 'Skocz!' : r.worn && !salon.index ? 'Do lustra' : goal.name) +
+      (jump ? 'Skocz!' : r.worn && !r.worn.mirror ? 'Dowolne lustro' : goal.name) +
       ' · ' +
       Math.ceil(distance(p, goal)) +
       ' m';
+    if (r.booth) $('goal').textContent = 'Wyjście';
     $('status').textContent = r.hidden
       ? 'Ukryta'
       : r.safe
@@ -795,7 +796,7 @@ function start(T) {
               : 'Mama krąży';
     $('hint').textContent =
       (r.chain ? 'Seria ×' + r.combo + ' · ' + Math.ceil(r.chain) + ' s    |    ' : '') +
-      'WASD · ruch    Shift · cicho    Spacja · skok    E · ' +
+      'WASD · ruch  |  Shift · cicho  |  Spacja · skok  |  E · ' +
       (r.cooldown ? r.cooldown.toFixed(1) + ' s' : 'zryw');
     radar.clearRect(0, 0, 300, 300);
     radar.save();
@@ -804,10 +805,10 @@ function start(T) {
     const scale = 3.6;
     radar.translate(-scale * p.x, -scale * p.z);
     radar.scale(scale, scale);
-    radar.fillStyle = '#885c50';
+    radar.fillStyle = salon.index === 1 ? '#438978' : '#885c50';
     radar.fillRect(-salon.w, -salon.d, 2 * salon.w, 2 * salon.d);
     radar.fillStyle = '#41242c';
-    for (const b of salon.walls) radar.fillRect(b.x - b.w, b.z - b.h, b.w * 2, b.h * 2);
+    for (const b of salon.solids) radar.fillRect(b.x - b.w, b.z - b.h, b.w * 2, b.h * 2);
     function dot(at, color, size) {
       radar.fillStyle = color;
       radar.beginPath();
@@ -818,7 +819,7 @@ function start(T) {
     for (const a of salon.pads) if (!r.feathers.includes(a)) dot(a, '#ffac29', 1.25);
     radar.beginPath();
     radar.moveTo(p.x, p.z);
-    radar.lineTo(guide.x, guide.z);
+    radar.lineTo(cue.x, cue.z);
     radar.strokeStyle = '#fff189';
     radar.lineWidth = 0.47;
     radar.stroke();
@@ -883,9 +884,29 @@ function start(T) {
     $('polaroid').hidden = !r.pose;
     $('toast').hidden = r.pose || toast <= 0;
     $('toast').classList.remove('whisper');
-    if (!salon.mode && toast <= 0 && !r.pose && !r.secret && distance(p, salon.friends[0]) < 7) {
+    if (r.hidden) {
+      toast = 0;
       $('toast').hidden = false;
       $('toast').classList.add('whisper');
+      const facingDoor = -Math.cos(p.yaw) * r.booth.door;
+      $('toast').textContent =
+        Math.abs(facingDoor) < 0.65
+          ? 'Obróć się w stronę wyjścia.'
+          : facingDoor > 0
+            ? 'Idź prosto, żeby wyjść.'
+            : mobile
+              ? 'Cofnij drążek, żeby wyjść.'
+              : 'Przytrzymaj S, żeby wyjść.';
+    } else if (salon.bottle && !r.letter && !r.pose && toast <= 0 && distance(p, salon.bottle) < 4.8) {
+      $('toast').hidden = false;
+      $('toast').textContent = 'W butelce coś jest… Podejdź na palcach.';
+    } else if (!salon.mode && toast <= 0 && !r.pose && !r.cooldown && salon.portals.some((a) => distance(p, a) < 4.2)) {
+      $('toast').hidden = false;
+      $('toast').textContent = mobile
+        ? 'Dotknij » pod bramą, żeby skorzystać ze skrótu.'
+        : 'Naciśnij E pod bramą, żeby skorzystać ze skrótu.';
+    } else if (!salon.mode && toast <= 0 && !r.pose && !r.secret && distance(p, salon.friends[0]) < 7) {
+      $('toast').hidden = false;
       $('toast').textContent = 'Migotka szepcze „Ciii… bo spłoszysz!”';
     }
     $('speed').style.opacity = reduce ? 0 : clamp((Math.abs(p.speed) - 6) * 0.05, 0, 0.7);
