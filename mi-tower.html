@@ -1127,7 +1127,14 @@ const G = {};
 const keys = {};
 const touch = { left: false, right: false, jump: false };
 const cam = { theta: 0, r: 17, y: 3, lookR: PLAYER_R, lookY: 1.5, shake: 0 };
-let best = JSON.parse(localStorage.getItem('malaMi.best') || '{"score":0,"floor":0}');
+// A damaged record or a browser blocking storage must not prevent a new round.
+const best = { score: 0, floor: 0 };
+try {
+  const saved = JSON.parse(localStorage.getItem('malaMi.best'));
+  for (const k of ['score', 'floor']) {
+    if (Number.isSafeInteger(saved?.[k]) && saved[k] >= 0) best[k] = saved[k];
+  }
+} catch {}
 let overReady = 0;
 
 function resetGame() {
@@ -1346,14 +1353,20 @@ function hitByBuka() {
 
 function gameOver() {
   mode = 'over'; overReady = performance.now() + 700;
-  const isRec = G.score > best.score;
-  if (isRec) { best = { score: G.score, floor: P.maxFloor }; localStorage.setItem('malaMi.best', JSON.stringify(best)); }
-  $('newRec').classList.toggle('hidden', !isRec);
+  const isRec = G.score > best.score, climbedHigher = P.maxFloor > best.floor;
+  if (isRec || climbedHigher) {
+    best.score = Math.max(best.score, G.score);
+    best.floor = Math.max(best.floor, P.maxFloor);
+    try { localStorage.setItem('malaMi.best', JSON.stringify(best)); } catch {}
+  }
+  $('newRec').classList.toggle('hidden', !isRec && !climbedHigher);
+  $('newRec').textContent = isRec ? '🏆 NOWY REKORD! 🏆' : '🏆 NAJWYŻSZE PIĘTRO! 🏆';
   $('sScore').textContent = G.score.toLocaleString('pl-PL'); $('sFloor').textContent = P.maxFloor; $('sChili').textContent = G.chilis;
   $('sCombo').textContent = G.bestCombo; $('sHats').textContent = G.stomps;
   const t = Math.floor(G.time); $('sTime').textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
   $('overSub').textContent = pick(['Buka cię dopadła…', 'Brrr! Następnym razem szybciej!', 'Mała Mi się nie poddaje!', 'Zimno, zimno, zimno…']);
-  $('over').classList.remove('hidden'); $('hud').classList.add('hidden'); $('touchLayer').classList.add('hidden'); TC.axis = 0; TC.jumpIds.clear(); touch.jump = false;
+  $('over').classList.remove('hidden'); $('hud').classList.add('hidden'); $('touchLayer').classList.add('hidden');
+  resetTouch();
   bubbleT = 0; $('bubble').style.opacity = 0; $('vignette').style.opacity = 0; $('fireVig').style.opacity = 0;
   updateBest();
 }
@@ -2005,7 +2018,7 @@ function startGame() {
   say('start', true);
 }
 function togglePause() {
-  if (mode === 'play') { mode = 'paused'; $('pause').classList.remove('hidden'); Snd.playing = false; }
+  if (mode === 'play') { mode = 'paused'; resetTouch(); $('pause').classList.remove('hidden'); Snd.playing = false; }
   else if (mode === 'paused') { mode = 'play'; $('pause').classList.add('hidden'); Snd.playing = true; clock.getDelta(); }
 }
 const JUMP_KEYS = ['Space', 'ArrowUp', 'KeyW'];
@@ -2035,14 +2048,25 @@ $('againBtn').onclick = () => { if (mode === 'over') startGame(); };
 // 'tilt': steer by tilting the phone (analog), tap anywhere = jump, hold = glide
 // 'stick': floating joystick on the left half, tap/hold on the right half = jump
 const TC_LABEL = { tilt: '📱 Przechylanie', stick: '🕹️ Dotyk' };
+// An overlay can receive the pointer release instead of the game surface.
+function resetTouch() {
+  TC.stickId = null;
+  TC.axis = 0;
+  TC.jumpIds.clear();
+  touch.jump = false;
+  stickEl.classList.add('hidden');
+}
 function setCtl(m, persist = true) { // automatic fallbacks don't persist, so tilt is retried next game
-  TC.mode = m; if (persist) localStorage.setItem('malaMi.ctl', m);
+  resetTouch();
+  TC.mode = m;
+  if (persist) {
+    try { localStorage.setItem('malaMi.ctl', m); } catch {}
+  }
   $('tiltInd').classList.toggle('hidden', m !== 'tilt');
   for (const id of ['ctlBtn', 'ctlBtn2']) $(id).textContent = `Sterowanie: ${TC_LABEL[m]}`;
   $('touchHint').innerHTML = m === 'tilt'
     ? '📱 <b>Przechyl telefon</b>, żeby biec · <b>stuknij</b> gdziekolwiek = skok · przytrzymaj = szybowanie'
     : '🕹️ <b>Lewa strona</b>: przesuń palcem, żeby biec · <b>prawa strona</b>: stuknij = skok';
-  TC.axis = 0;
 }
 async function enableTilt() {
   const DOE = window.DeviceOrientationEvent;
@@ -2105,7 +2129,9 @@ $('pause').addEventListener('pointerdown', e => { if (isTouch && mode === 'pause
 document.addEventListener('gesturestart', e => e.preventDefault());
 if (isTouch) {
   document.body.classList.add('touch');
-  setCtl(localStorage.getItem('malaMi.ctl') || (window.DeviceOrientationEvent ? 'tilt' : 'stick'));
+  let saved;
+  try { saved = localStorage.getItem('malaMi.ctl'); } catch {}
+  setCtl(saved === 'stick' || saved === 'tilt' ? saved : (window.DeviceOrientationEvent ? 'tilt' : 'stick'), false);
 }
 
 function onResize() {

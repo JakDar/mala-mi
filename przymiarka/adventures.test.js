@@ -127,6 +127,20 @@ test('the forest has solid tree islands and a solid mirror base, even at dash sp
   }
 });
 
+test('Mi stays inside the forest when dashing, can slide along the edge and run back in', () => {
+  const r = start(4);
+  const p = r.player;
+  const radius = () => Math.hypot(p.x, p.z);
+  input(r, { forward: -1 }, 65);
+  input(r, { forward: -1, dash: true, jump: true }, 40);
+  expect(radius()).toBeCloseTo(r.level.radius);
+  input(r, { turn: 1, forward: -1 }, 75);
+  expect(radius()).toBeCloseTo(r.level.radius);
+  expect(p.x).toBeGreaterThan(4);
+  input(r, { forward: 1 }, 50);
+  expect(radius()).toBeLessThan(r.level.radius - 4);
+});
+
 test('Mama takes hearts on contact even between fittings, and dashing evades her', () => {
   const r = start(4);
   Object.assign(r.mama, { x: r.player.x, z: r.player.z });

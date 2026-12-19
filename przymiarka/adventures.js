@@ -433,6 +433,12 @@ function skirtTrees(level, actor) {
     actor.x = obstacle.x + Math.sin(dir) * obstacle.radius;
     actor.z = obstacle.z - Math.cos(dir) * obstacle.radius;
   }
+  // Keep the tangential part of a step so a diagonal dash slides along the tree line.
+  const radius = Math.hypot(actor.x, actor.z);
+  if (radius > level.radius) {
+    actor.x *= level.radius / radius;
+    actor.z *= level.radius / radius;
+  }
 }
 
 function waterPistol(r, input, dt, emit) {
