@@ -9,6 +9,17 @@ It links to Mi Tower and Ślubna przymiarka. Both games share the character rigs
 Open `przymiarka.html` in a WebGL 2 browser. Take six photos in each of four rooms.
 The six white wedding gowns have different cuts, with embroidery specific to each room.
 Each stage explains its rules before the timer starts. Pause to read them again.
+
+Choose a difficulty before playing any of the seven stages. The browser remembers
+the selection. To change it during a run, pause and choose **Przerwij i wybierz etap**.
+This ends the current attempt. Unlocked stages and the wedding photo are shared.
+Stars, high scores and best times are tracked separately for each difficulty.
+
+- **Na chillu** gives more time, shorter chases, a slower flight and gentler river crossings.
+- **My life now** is the default and keeps the original balance and existing records.
+- **Jolka mode** gives Mama sharper senses and longer chases. The carriers close in
+  faster, the rocket flies faster and the platforms and patrols move faster.
+
 The ballroom and conservatory accept any mirror. In the theatre and observatory,
 follow the compass to the mirror with the glowing gold frame. Other mirrors stay
 visible and remind you where to go.
@@ -29,6 +40,14 @@ can see and hear her outside the light.
 - Sneak up to the bottle floating in the fountain to read the letter and
   earn 350 points once per round.
 - Visiting a friend distracts Mama. The camera flash alerts her.
+- In the first five stages, a pancake costs a heart and sends the current gown
+  back to its stand. For ten seconds Mi can run and jump, but cannot try on a
+  gown or lose another heart to Mama. Wait by a stand to put the gown on when
+  the countdown ends. The pearl gown absorbs the first catch.
+- If Mi lands out of reach on a wall or a booth roof, Mama steps back and
+  throws pancakes. The red circle marks the landing spot from the moment she
+  takes aim. Run out of it, dash or jump as the pancake lands. Hiding inside
+  a booth still works.
 - Winning unlocks the next stage. Each stage awards stars for avoiding hits,
   collecting all three feathers and beating its time goal. Dress locations and
   mirror assignments shuffle on replay. The browser saves progress, stars, best times and
@@ -43,9 +62,11 @@ controls before play and on pause.
   a chase. Hattifatteners carry beetroot, wine and blueberries. A stain costs
   150 points and sends the gown back to its stand. Mama still takes a heart
   on contact. Aim with the mouse and click or hold the left button to shoot.
-  Touch controls aim and fire automatically. Jump or dash (E) while the tank refills.
-- **Rakietą po wianek**. Ride the chili rocket to the finish with at least 108
-  flowers. Tap A/D or left/right to switch ribbons, jump over cakes with Space,
+  Touch controls fire automatically and let you tap a target for a single shot.
+  Hitting Mama with water triggers ten seconds of pancake throws. Subsequent
+  hits during that time do not reset the timer. Jump or dash (E) while the tank refills.
+- **Rakietą po wianek**. Ride the chili rocket to the finish with at least 81 flowers
+  on easy, 108 on medium or 126 on hard. Tap A/D or left/right to switch ribbons, jump over cakes with Space,
   W or Up, and slide under bows with S or Down. Swipe in those four directions
   on a touchscreen or use the on-screen arrows. Flower streaks build speed and
   multiply the score. Golden feathers restore one missing heart.

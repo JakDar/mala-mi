@@ -119,10 +119,10 @@ const chapters = [
     wing: 0,
     trim: 0x16877d,
     fog: 0xc2eadb,
-    tip: 'Ślub pod jabłonią! Sprawdź na zdjęciach, która z sześciu sukien pasuje do kwiatów. Wybierz dowolne lustro.',
+    tip: 'Ślub pod jabłonią! Która suknia pasuje do kwiatów? Zrób 6 zdjęć w dowolnym lustrze.',
     guide: [
       'Pod kwiatową bramą naciśnij {dash}. Wyskoczysz z drugiej w tym samym kolorze.',
-      'Mama nie zna skrótu. Jeśli znów Cię dogania, Migotka i Włóczykij mogą ją zagadać.',
+      'Mama nie zna skrótu. Migotka i Włóczykij mogą ją zagadać.',
       'Żywopłot za wysoki? Wbiegnij na gwiazdę. Na palcach ominiesz wyskok.',
     ],
     names: ['Piwonia', 'Konwalia', 'Mimoza', 'Irys', 'Magnolia', 'Fuksja'],
@@ -190,8 +190,41 @@ function elevation(profile, pos) {
 function ground(level, x, z) {
   return elevation(level.heights, z) + level.wing * clamp((Math.abs(x) - 14) / 11, 0, 1);
 }
-function makeLevel(index) {
+const difficulties = {
+  easy: {
+    name: 'Na chillu', time: 1.3, mama: 0.82, range: 0.78, pursuit: 0.72,
+    pack: 0.8, rocket: 0.86, flowers: 81, river: 0.72,
+  },
+  medium: {
+    name: 'My life now', time: 1, mama: 1, range: 1, pursuit: 1,
+    pack: 1, rocket: 1, flowers: 108, river: 1,
+  },
+  hard: {
+    name: 'Jolka mode', time: 0.87, mama: 1.07, range: 1.15, pursuit: 1.2,
+    pack: 1.12, rocket: 1.09, flowers: 126, river: 1.25,
+  },
+};
+
+// Keep the scenery and its references intact when switching before a round.
+function setDifficulty(level, key) {
+  const base = chapters[level.index];
+  const difficulty = difficulties[key];
+  level.difficulty = difficulty;
+  if (level.mode === 'flight') {
+    level.required = difficulty.flowers;
+    level.tip = base.tip.replace('{flowers}', level.required);
+    // Both the limit and the star must follow the speed of the automatic flight.
+    level.seconds = Math.ceil(base.seconds / difficulty.rocket);
+    level.target = Math.ceil(base.target / difficulty.rocket);
+  } else {
+    level.seconds = Math.round(base.seconds * difficulty.time);
+    level.target = Math.round(base.target * (1 + difficulty.time) / 2);
+  }
+}
+
+function makeLevel(index, difficulty = 'medium') {
   const level = { ...chapters[index], index };
+  setDifficulty(level, difficulty);
   if (level.mode) return adventureLevel(level);
   const { w, d } = level;
   const at = (x, z) => ({ x, z, y: ground(level, x, z) });
@@ -385,7 +418,7 @@ function newRound(level = makeLevel(0), random = Math.random) {
     level,
     dresses,
     player: { ...level.start, yaw: 0, speed: 0, vy: 0, grounded: true, floor: level.start.y },
-    mama: { ...level.route[4], yaw: Math.PI },
+    mama: { ...level.route[4], yaw: Math.PI, lob: null, recovery: 0, retreat: 0 },
     left: level.seconds,
     elapsed: 0,
     score: 0,
@@ -396,6 +429,7 @@ function newRound(level = makeLevel(0), random = Math.random) {
     combo: 0,
     chain: 0,
     shield: false,
+    full: 0,
     dash: 0,
     cooldown: 0,
     safe: 0,
@@ -432,25 +466,158 @@ function badges(r) {
   return [r.hits === 0, r.feathers.length === r.level.pads.length, r.elapsed <= r.level.target];
 }
 
+const pancakeSeconds = 10;
+// While a gown cannot be picked up, stop at its hem instead of walking inside it.
+function nearbyDress(r, reach) {
+  const p = r.player;
+  const waiting = r.waiting;
+  r.waiting = null;
+  for (const d of r.dresses) {
+    if (r.photos.includes(d) || d === r.retry || (!r.level.mode && Math.abs(p.y - d.y) >= 1.85)) continue;
+    const gap = distance(p, d);
+    if (!r.full && gap < reach) return d;
+    if (!r.full && waiting !== d) continue;
+    // Leave room to stand on a raised platform without falling off its edge.
+    const hem = clamp(d.width * 2.22 + 0.55, 1.95, d.rise ? 2.28 : 2.55);
+    if (gap <= hem + 0.001) {
+      if (!r.full) return d;
+      r.waiting = d;
+      const dir = gap ? bearing(d, p) : p.yaw + Math.PI;
+      p.x = d.x + hem * Math.sin(dir);
+      p.z = d.z - hem * Math.cos(dir);
+      return;
+    }
+  }
+}
+
+function eatPancake(r, emit) {
+  r.pancakeMessage = r.worn ? 'Jesz naleśnik, musisz ściągnąć sukienkę! −1 ♥' : 'Jesz naleśnik! −1 ♥';
+  r.hearts--;
+  r.hits++;
+  // An unphotographed dress reappears on its original stand as soon as Mi takes it off.
+  r.worn = null;
+  r.safe = r.full = pancakeSeconds;
+  if (r.level.mode === 'spray') {
+    endChase(r);
+    r.stain = r.retry = null;
+  } else {
+    r.chain = 0;
+    r.wrongMirror = null;
+  }
+  emit('hit', r.pancakeMessage);
+  if (!r.hearts) r.result = r.level.mode === 'spray' ? 'lost' : 'caught';
+}
+
+function pancakeHit(r, emit) {
+  if (r.shield) {
+    r.shield = false;
+    r.safe = 4;
+    emit('escape', 'Perły Cię wyratowały!');
+  } else eatPancake(r, emit);
+  if (!r.level.mode) {
+    r.chase = 0;
+    r.cooldown = 0;
+    r.patrol = (r.patrol + 1) % r.level.route.length;
+  }
+}
+
+const pancakeRadius = 1.5;
+const rageSeconds = 10;
+
+function canLobFrom(level, from, p) {
+  // Use the entire canopy for cover, except the one Mi is standing on.
+  return !level.cameraBlocks.some((b) => b.top > from.y + 2.6 && !overlaps(p, b) && intersects(from, p, b));
+}
+
+// Keep the target fixed from the first warning. Only the landing can hurt Mi.
+function throwPancake(r, attack, dt, emit) {
+  const { mama: m, player: p, level } = r;
+  const forest = level.mode === 'spray';
+  m.recovery = Math.max(0, m.recovery - dt);
+  if (m.lob) {
+    const shot = m.lob;
+    shot.age += dt;
+    if (shot.age >= shot.windup + shot.flight) {
+      m.lob = null;
+      m.recovery = 1.25 / level.difficulty.mama;
+      emit('landing', null, shot);
+      const inReach = distance(p, shot) <= pancakeRadius && Math.abs(p.y - shot.y) < 1.15;
+      if (inReach && !r.safe && !r.hidden && !r.distraction && !r.dash) pancakeHit(r, emit);
+    }
+    return true;
+  }
+  if (!attack) {
+    m.retreat = 0;
+    return false;
+  }
+  const d = distance(m, p);
+  m.yaw = bearing(m, p);
+  m.speed = 0;
+  if (d < 6 && m.retreat < 0.9) {
+    // Try oblique steps in a corner. Never back through a screen or off the map.
+    m.retreat += dt;
+    const step = dt * 6.8 * level.difficulty.mama;
+    for (const turn of [0, 0.85, -0.85, 1.35, -1.35, Math.PI / 2, -Math.PI / 2]) {
+      const x = m.x - Math.sin(m.yaw + turn) * step;
+      const z = m.z + Math.cos(m.yaw + turn) * step;
+      if (forest) {
+        if (Math.hypot(x, z) > level.radius || level.obstacles.some((a) => distance(a, { x, z }) < a.radius)) continue;
+      } else {
+        if (Math.abs(x) > level.w - 1 || Math.abs(z) > level.d - 1 || !clear(level, m, { x, z })) continue;
+        const y = ground(level, x, z);
+        if (!canLobFrom(level, { x, y, z }, p)) continue;
+        m.y = y;
+      }
+      m.x = x;
+      m.z = z;
+      m.speed = step / dt;
+      break;
+    }
+    return true;
+  }
+  const windup = 0.65;
+  const flight = 0.85 + Math.min(0.65, d / 28);
+  if (!m.recovery && (!forest || m.rage > windup + flight)) {
+    m.lob = { x: p.x, y: p.floor, z: p.z, age: 0, windup, flight };
+    m.retreat = 0;
+    if (!forest) emit('shout', 'Schodź na dół, proszę!');
+    else if (m.rage < 8) emit('shout', m.rage > 4 ? 'Cały fartuszek mokry!' : 'Mi! Odłóż ten pistolet!');
+  }
+  return true;
+}
+
 function hasCover(level, m, p) {
   return level.solids.some((b) => !b.low && !(p.y >= b.top - 0.04 && overlaps(p, b)) && intersects(m, p, b));
+}
+function sightRange(r, tracking = false) {
+  return (r.sneak && !tracking ? 6 : 19) * r.level.difficulty.range;
 }
 function updateMama(r, dt, emit) {
   const { mama: m, player: p, level } = r,
     d = distance(m, p),
+    difficulty = level.difficulty,
     route = level.route;
   const bed = p.grounded && level.walls.find((b) => b.bed && p.y === b.top && overlaps(p, b));
   r.inSpotlight = r.spots.some((a) => distance(p, a) < 3.1);
+  // Only a landing out of reach counts. A normal jump, a ramp and the inside of a booth are safe.
+  const high = p.grounded && !bed && !r.hidden && p.y - ground(level, p.x, p.z) > 1.85;
+  const exposed = high && !r.safe && !r.distraction && d < sightRange(r, r.chase) + 2 && canLobFrom(level, m, p);
+  if (exposed) {
+    r.chase = 3.6 * difficulty.pursuit;
+    r.last = { x: p.x, z: p.z };
+    r.pathTime = 0;
+  }
+  if (throwPancake(r, exposed, dt, emit)) return;
   const lit = r.inSpotlight && !r.sneak;
   const seen =
-    (d < 2.5 || (d < (r.sneak ? 6 : 19) && Math.abs(angle(bearing(m, p) - m.yaw)) < 0.94)) && !hasCover(level, m, p);
-  const heard = !r.sneak && Math.abs(p.speed) > 2 && d < (r.dash ? 16 : r.worn?.quiet ? 2 : 8);
+    (d < 2.5 || (d < sightRange(r) && Math.abs(angle(bearing(m, p) - m.yaw)) < 0.94)) && !hasCover(level, m, p);
+  const heard = !r.sneak && Math.abs(p.speed) > 2 && d < (r.dash ? 16 : r.worn?.quiet ? 2 : 8) * difficulty.range;
   if (!r.distraction && !r.safe && !r.hidden && (seen || heard || lit)) {
     if (!r.chase) {
       emit('alarm', lit ? 'Reflektor Cię zdradził!' : 'Mi! Chodź na naleśniki!');
       r.pathTime = 0;
     }
-    r.chase = lit ? 5 : 3.6;
+    r.chase = (lit ? 5 : 3.6) * difficulty.pursuit;
     // Mama walks around raised beds. Aim for the walkable side nearest Mi.
     const z = bed ? bed.z + (p.z < bed.z ? -1 : 1) * (bed.h + 0.52) : p.z;
     r.last = { x: p.x, z };
@@ -473,7 +640,7 @@ function updateMama(r, dt, emit) {
   const speed = r.chase
     ? 10.3 + level.index * 0.72 + r.photos.length * 0.42 + Math.min(4, d * 0.16)
     : 5.3 + level.index * 0.7;
-  const step = Math.min(distance(m, r.dest), dt * speed);
+  const step = Math.min(distance(m, r.dest), dt * speed * difficulty.mama);
   m.speed = step / dt;
   if (step > 0.0001) {
     m.yaw += angle(dir - m.yaw) * Math.min(1, dt * 11);
@@ -492,20 +659,7 @@ function updateMama(r, dt, emit) {
     !r.distraction &&
     !r.dash
   ) {
-    if (r.shield) {
-      r.shield = false;
-      emit('escape', 'Perły Cię wyratowały!');
-    } else {
-      r.hearts--;
-      r.hits++;
-      r.chain = 0;
-      emit('hit', 'Dostałaś naleśnika! −1 ♥');
-      if (!r.hearts) r.result = 'caught';
-    }
-    r.safe = 4;
-    r.chase = 0;
-    r.cooldown = 0;
-    r.patrol = (r.patrol + 1) % route.length;
+    pancakeHit(r, emit);
   }
 }
 
@@ -583,6 +737,7 @@ function run(r, input, dt, emit) {
 
 function tick(r, input, dt, emit) {
   if (r.result) return;
+  if (r.full) r.full = r.full > dt + 1e-8 ? r.full - dt : 0;
   if (r.level.mode) return tickAdventure(r, input, dt, emit);
   if (r.pose > 0) {
     r.pose = Math.max(0, r.pose - dt);
@@ -665,7 +820,7 @@ function tick(r, input, dt, emit) {
     }
   });
   if (!r.worn) {
-    const dress = r.dresses.find((d) => !r.photos.includes(d) && distance(p, d) < 1.86 && Math.abs(p.y - d.y) < 1.85);
+    const dress = nearbyDress(r, 1.86);
     if (dress) {
       r.worn = dress;
       r.shield = !!dress.shield;
@@ -685,12 +840,13 @@ function tick(r, input, dt, emit) {
       r.score += points;
       r.photos.push(r.worn);
       r.pose = 0.72;
+      r.mama.lob = null;
       // Give Mi time to turn away from the solid mirror after the shutter opens.
       r.safe = Math.max(r.safe, 0.9);
       p.speed = 0;
       r.dash = 0;
       r.last = { x: p.x, z: p.z };
-      if (!r.distraction) r.chase = 7 + level.index;
+      if (!r.distraction) r.chase = (7 + level.index) * level.difficulty.pursuit;
       r.pathTime = 0;
       emit('photo', '+' + points + '  ×' + r.combo);
       return;

@@ -7,6 +7,7 @@ const source =
   (await Bun.file(import.meta.dir + '/round.js').text());
 const {
   makeLevel,
+  setDifficulty,
   newRound,
   tick,
   waypoint,
@@ -23,9 +24,9 @@ const {
   portraitYaw,
 } = runInNewContext(
   source +
-    '\n({makeLevel, newRound, tick, waypoint, distance, angle, bearing, clamp, targets, activeMirror, ground, clear, badges, cameraDistance, portraitYaw})'
+    '\n({makeLevel, setDifficulty, newRound, tick, waypoint, distance, angle, bearing, clamp, targets, activeMirror, ground, clear, badges, cameraDistance, portraitYaw})'
 );
-const levels = [0, 1, 2, 3].map(makeLevel);
+const levels = [0, 1, 2, 3].map((i) => makeLevel(i));
 const salon = levels[0];
 function simulate(r, seconds, input = {}) {
   const keys = { forward: 0, turn: 0, drag: 0, dash: false, sneak: false, jump: false, ...input };
@@ -37,15 +38,17 @@ function steer(r, goal) {
   const dest = waypoint(level, p, goal),
     d = distance(p, dest);
   const delta = angle(bearing(p, dest) - p.yaw);
+  // Start evading before head-on contact so the jump clears Mama at running speed.
+  const mamaDistance = distance(p, r.mama);
   simulate(r, 0.06, {
     turn: clamp(delta * 6, -1, 1),
     forward: Math.abs(delta) < 0.37 ? Math.min(1, d / 2.5) : 0,
     jump:
       p.grounded &&
       ((goal.rise && d < 7 && dest === goal) ||
-        distance(p, r.mama) < 3 ||
+        mamaDistance < 6 ||
         level.platforms.some((a) => distance(a, p) < 5)),
-    dash: !r.pose && !r.safe && distance(p, r.mama) < 4 && d > 5 && Math.abs(delta) < 0.45,
+    dash: !r.pose && !r.safe && mamaDistance < 8 && d > 5 && Math.abs(delta) < 0.45,
   });
 }
 
@@ -64,9 +67,9 @@ for (const level of levels) {
     }
     expect(level.edges.every((row) => row.every(Number.isFinite))).toBe(true);
   });
-  test(level.name + ' can be completed using only movement controls', () => {
-    const r = newRound(level, () => 0.76);
-    while (!r.result && r.elapsed < level.seconds + 16) {
+  test.each(['easy', 'medium', 'hard'])(level.name + ' can be completed using only movement controls on %s', (mode) => {
+    const r = newRound(makeLevel(level.index, mode), () => 0.76);
+    while (!r.result && r.elapsed < r.level.seconds + 16) {
       const p = r.player;
       const goal = targets(r).reduce((a, b) => (distance(a, p) < distance(b, p) ? a : b));
       steer(r, goal);
@@ -76,6 +79,49 @@ for (const level of levels) {
     expect(r.score).toBeGreaterThan(1500);
   });
 }
+
+test('default time limits and goals stay the same, with more leeway on easy and less on hard', () => {
+  const seconds = [128, 128, 164, 182, 165, 85, 210];
+  const targets = [60, 63, 90, 105, 72, 60, 82];
+  for (let i = 0; i < seconds.length; i++) {
+    const level = makeLevel(i);
+    expect(level.difficulty.name).toBe('My life now');
+    expect(level.seconds).toBe(seconds[i]);
+    expect(level.target).toBe(targets[i]);
+    setDifficulty(level, 'easy');
+    expect(newRound(level).left).toBeGreaterThan(seconds[i]);
+    setDifficulty(level, 'hard');
+    expect(newRound(level).left).toBeLessThan(seconds[i]);
+    expect(level.seconds).toBeGreaterThan(level.target);
+    setDifficulty(level, 'medium');
+    expect(newRound(level).left).toBe(seconds[i]);
+    expect(level.target).toBe(targets[i]);
+    if (level.mode === 'flight') expect(level.tip).toContain('108 kwiatów');
+  }
+});
+
+test('Mama notices Mi at different distances and pursues her faster and longer on hard', () => {
+  const rounds = ['easy', 'medium', 'hard'].map((key) => newRound(makeLevel(0, key)));
+  for (const r of rounds) {
+    Object.assign(r.mama, { x: 0, z: 5, y: 0, yaw: Math.PI });
+    Object.assign(r.player, { x: 0, z: 25, y: 0 });
+    simulate(r, 0.01);
+  }
+  expect(rounds.map((r) => !!r.chase)).toEqual([false, false, true]);
+  for (const r of rounds) {
+    Object.assign(r.mama, { x: 0, z: 5, y: 0, yaw: Math.PI });
+    r.player.z = 16;
+    simulate(r, 0.01);
+  }
+  const [easy, normal, hard] = rounds;
+  expect(easy.chase).toBeGreaterThan(0);
+  expect(easy.chase).toBeLessThan(normal.chase);
+  expect(normal.chase).toBe(3.6);
+  expect(hard.chase).toBeGreaterThan(normal.chase);
+  expect(easy.mama.speed).toBeLessThan(normal.mama.speed);
+  expect(normal.mama.speed).toBeCloseTo(10.3 + 11 * 0.16);
+  expect(hard.mama.speed).toBeGreaterThan(normal.mama.speed);
+});
 
 test('replays change dress positions and matching mirrors without changing the level', () => {
   const a = newRound(levels[2], () => 0.01),
@@ -266,6 +312,157 @@ test('a shield absorbs one catch, three hits end the run, time also ends it', ()
   late.left = 0.05;
   simulate(late, 0.1);
   expect(late.result).toBe('time');
+});
+
+test('a pancake returns the gown to its own stand for ten seconds without losing earlier photos', () => {
+  for (const level of levels) {
+    const r = newRound(level);
+    const d = r.dresses[0];
+    const start = { ...d };
+    r.photos.push(r.dresses[1]);
+    r.worn = d;
+    r.chain = 12;
+    Object.assign(r.mama, r.player);
+    const messages = [];
+    tick(r, { turn: 0, forward: 0, drag: 0 }, 0.01, (type, text) => messages.push(text));
+    expect(messages).toContain('Jesz naleśnik, musisz ściągnąć sukienkę! −1 ♥');
+    expect(r.hearts).toBe(2);
+    expect(r.full).toBe(10);
+    expect(r.worn).toBeNull();
+    expect(r.chain).toBe(0);
+    expect(r.photos).toEqual([r.dresses[1]]);
+    expect(targets(r)).toContain(d);
+    expect(d).toEqual(start);
+    expect(level.mirrors.some((m) => activeMirror(r, m))).toBeFalse();
+    Object.assign(r.player, { x: d.x, y: d.y, z: d.z });
+    simulate(r, 9.99);
+    expect(r.worn).toBeNull();
+    expect(distance(r.player, d)).toBeGreaterThan(1.86);
+    expect(r.hearts).toBe(2);
+    simulate(r, 0.02);
+    expect(r.full).toBe(0);
+    expect(r.worn).toBe(d);
+    expect(newRound(level).full).toBe(0);
+  }
+});
+
+test('pearls block the pancake and keep the gown, an empty-handed catch still gives a full belly', () => {
+  for (const protectedByPearls of [true, false]) {
+    const r = newRound(salon);
+    const gown = protectedByPearls ? r.dresses.find((d) => d.shield) : null;
+    r.worn = gown;
+    r.shield = protectedByPearls;
+    Object.assign(r.mama, r.player);
+    simulate(r, 0.01);
+    expect(r.shield).toBeFalse();
+    expect(r.worn).toBe(gown);
+    expect(r.full).toBe(protectedByPearls ? 0 : 10);
+    expect(r.hearts).toBe(protectedByPearls ? 3 : 2);
+  }
+});
+
+function rooftop(level, roof = true) {
+  const r = newRound(level);
+  const a = roof ? level.booths[0] : level.walls.find((b) => b.hedge);
+  const y = roof ? a.y + 3.75 : a.top;
+  Object.assign(r.player, { x: a.x, z: a.z, y, floor: y });
+  Object.assign(r.mama, { x: a.x, z: a.z + 2.4, y: ground(level, a.x, a.z + 2.4), yaw: 0 });
+  return r;
+}
+
+test('Mama backs off from high walls and booth roofs and warns Mi before a pancake lands', () => {
+  for (const level of levels) {
+    for (const roof of [false, true]) {
+      const r = rooftop(level, roof);
+      const calls = [];
+      for (let i = 0; i < 140; i++)
+        tick(r, { turn: 0, forward: 0, drag: 0 }, 0.01, (type, text) => calls.push(text));
+      expect(calls).toContain('Schodź na dół, proszę!');
+      expect(distance(r.mama, r.player)).toBeGreaterThan(5);
+      expect(r.mama.lob).toBeTruthy();
+      expect(r.hearts).toBe(3);
+      simulate(r, 1.8);
+      expect(r.hearts).toBe(2);
+      expect(r.full).toBeGreaterThan(8);
+    }
+  }
+});
+
+test('a throw locks onto the roof, misses a moving Mi and respects the pearl shield', () => {
+  const r = rooftop(salon);
+  simulate(r, 1.35);
+  const z = r.mama.lob.z;
+  simulate(r, 0.35, { forward: 1 });
+  expect(r.mama.lob.z).toBe(z);
+  expect(distance(r.mama.lob, r.player)).toBeGreaterThan(3);
+  simulate(r, 0.65, { forward: 1 });
+  expect(r.hearts).toBe(3);
+  const protectedMi = rooftop(salon);
+  protectedMi.worn = protectedMi.dresses.find((d) => d.shield);
+  protectedMi.shield = true;
+  simulate(protectedMi, 3);
+  expect(protectedMi.shield).toBeFalse();
+  expect(protectedMi.hearts).toBe(3);
+  expect(protectedMi.worn.shield).toBeTrue();
+});
+
+test('Mi can jump over a landing pancake or dash out, and the next throw needs a new warning', () => {
+  for (const key of ['jump', 'dash']) {
+    const r = rooftop(salon);
+    simulate(r, 1.3);
+    const shot = r.mama.lob;
+    expect(shot.windup + shot.flight).toBeGreaterThanOrEqual(1.5);
+    simulate(r, shot.windup + shot.flight - shot.age - 0.19);
+    simulate(r, 0.22, { [key]: true });
+    expect(r.hearts).toBe(3);
+    expect(r.mama.lob).toBeNull();
+    if (key === 'jump') {
+      expect(distance(r.player, shot)).toBeLessThan(0.01);
+      simulate(r, 1.6);
+      expect(r.mama.lob).toBeTruthy();
+      expect(r.hearts).toBe(3);
+    }
+  }
+});
+
+test('Mama only throws after landing on the wall and cannot aim through a gallery partition', () => {
+  const r = newRound(salon);
+  const pad = salon.pads[1];
+  const gate = salon.walls.find((w) => w.hedge && w.x === pad.x);
+  Object.assign(r.player, pad, { yaw: Math.PI });
+  simulate(r, 0.52, { forward: 1 });
+  Object.assign(r.mama, { x: gate.x, z: gate.z + 7, y: ground(salon, gate.x, gate.z + 7), yaw: 0 });
+  simulate(r, 0.35);
+  expect(r.player.y).toBeGreaterThan(gate.top);
+  expect(r.mama.lob).toBeNull();
+  simulate(r, 1.35);
+  expect(r.player.y).toBeCloseTo(gate.top);
+  expect(r.mama.lob?.y).toBeCloseTo(gate.top);
+  const behind = rooftop(salon, false);
+  Object.assign(behind.mama, { x: -10, z: gate.z, y: ground(salon, -10, gate.z) });
+  simulate(behind, 0.1);
+  expect(behind.mama.lob).toBeNull();
+});
+
+test('dropping into a booth protects Mi even if Mama already aimed at its roof', () => {
+  const r = rooftop(salon);
+  simulate(r, 1.3);
+  expect(r.mama.lob).toBeTruthy();
+  Object.assign(r.player, salon.booths[0]);
+  simulate(r, 3.2);
+  expect(r.hidden).toBeTrue();
+  expect(r.mama.lob).toBeNull();
+  expect(r.hearts).toBe(3);
+});
+
+test('a booth behind Mama does not trap her in a retreat and chase loop', () => {
+  const r = newRound(salon);
+  const perch = salon.solids.find((b) => b.target === salon.friends[1]);
+  Object.assign(r.player, { x: perch.x, y: perch.top, z: perch.z });
+  Object.assign(r.mama, { x: 9.2, y: 0, z: 29.92 });
+  simulate(r, 1.15);
+  expect(r.mama.lob).toBeTruthy();
+  expect(clear(salon, r.mama, r.mama)).toBeTrue();
 });
 
 test('a gallery spring clears the hedge at running speed in each room', () => {

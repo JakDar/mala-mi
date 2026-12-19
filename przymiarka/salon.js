@@ -152,6 +152,34 @@ function buildSalon(T, scene, round) {
       mama = buildMamma();
     scene.add(mi.root, mama.g);
     mama.g.scale.setScalar(1.39);
+    // Reuse the stack on Mama's plate. The warning covers exactly the hit radius.
+    const cake = mama.food.clone();
+    scene.add(cake);
+    const bullseye = texture(128, 128, (g) => {
+      g.translate(64, 64);
+      g.beginPath();
+      g.arc(0, 0, 58, 0, tau);
+      g.fillStyle = '#ef153e77';
+      g.fill();
+      g.lineWidth = 10;
+      g.strokeStyle = '#bd1234';
+      g.stroke();
+      g.lineWidth = 4;
+      g.strokeStyle = g.fillStyle = '#fff6c1';
+      g.stroke();
+      for (let i = 0; i < 4; i++) {
+        g.beginPath();
+        g.moveTo(-8, -50);
+        g.lineTo(8, -50);
+        g.lineTo(0, -36);
+        g.fill();
+        g.rotate(tau / 4);
+      }
+    });
+    const warning = new T.MeshBasicMaterial({ map: bullseye, transparent: true, depthWrite: false });
+    const landing = flat(scene, warning, 0, 0, 0, 2 * pancakeRadius, 2 * pancakeRadius);
+    cake.visible = landing.visible = false;
+    props.push(cake, landing);
     mi.body.add(...wardrobe);
     const wreath = group(mi.head);
     for (let i = 0; i < 12; i++) {
@@ -216,7 +244,7 @@ function buildSalon(T, scene, round) {
       mamaShadow = shadow(scene, 2.9);
     // A ribbon and swept locks are visible even from the chase camera.
     for (const s of [-1, 1]) oval(mi.bun, rose, s * 0.098, 0.055, -0.075, 0.095, 0.051, 0.041).rotation.z = s * 0.31;
-    return { mi, mama, wardrobe, silk, miShadow, mamaShadow, props, stands, veil, sleeves };
+    return { mi, mama, cake, landing, wardrobe, silk, miShadow, mamaShadow, props, stands, veil, sleeves };
   }
   if (salon.mode)
     return buildOutdoors(T, scene, salon, {

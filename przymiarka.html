@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#752042">
 <title>Ślubna przymiarka · Gry Małej Mi</title>
-<link rel="stylesheet" href="przymiarka/style.css?v=slub1">
+<link rel="stylesheet" href="przymiarka/style.css?v=placek1">
 </head>
 <body>
 <div id="speed"></div>
@@ -16,7 +16,10 @@
   <h1>Ślubna <br>przymiarka</h1>
   <nav id="chapters" aria-label="Wybór etapu"></nav>
   <div id="chapter"></div>
+  <div id="difficulty" role="group" aria-label="Poziom trudności" aria-describedby="pace"></div>
+  <div id="pace" aria-live="polite"></div>
   <p id="intro"></p>
+  <p id="pancakeRule" hidden></p>
   <ol id="guide" aria-label="Zasady etapu"></ol>
   <div id="medals"></div>
   <div id="photos" hidden></div>
@@ -24,6 +27,7 @@
   <div class="keys touch">Drążek · bieg i&nbsp;skręt &nbsp; ↑ · skok &nbsp; » · zryw<br>Przytrzymaj piórko, żeby iść po cichu.</div>
   <button id="play">▶ &nbsp;Graj</button>
   <button id="again" hidden>Od początku</button>
+  <button id="quit" hidden>Przerwij i wybierz etap</button>
   <small id="best"></small>
   <button id="keepsake" hidden>Zdjęcie ze ślubu</button>
 </main>
@@ -55,18 +59,18 @@
   </div>
   <div class="desktop pill" id="hint"></div>
 </section>
-<script src="models.js"></script>
-<script src="przymiarka/adventures.js?v=slub1"></script>
-<script src="przymiarka/round.js?v=slub1"></script>
+<script src="models.js?v=szlak1"></script>
+<script src="przymiarka/adventures.js?v=rzut1"></script>
+<script src="przymiarka/round.js?v=rzut1"></script>
 <script src="przymiarka/fittings.js?v=las1"></script>
 <script src="przymiarka/greenhouse.js?v=las1"></script>
 <script src="przymiarka/gowns.js?v=las1"></script>
-<script src="przymiarka/salon.js?v=las1"></script>
+<script src="przymiarka/salon.js?v=rzut1"></script>
 <script src="przymiarka/birds.js?v=las1"></script>
 <script src="przymiarka/woodland.js?v=las1"></script>
 <script src="przymiarka/ribbons.js?v=slub1"></script>
 <script src="przymiarka/islands.js?v=slub1"></script>
 <script src="przymiarka/outdoors.js?v=slub1"></script>
-<script src="przymiarka/play.js?v=slub1"></script>
+<script src="przymiarka/play.js?v=rzut1"></script>
 </body>
 </html>

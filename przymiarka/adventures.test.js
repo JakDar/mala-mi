@@ -137,9 +137,88 @@ test('Mama takes hearts on contact even between fittings, and dashing evades her
   expect(r.hearts).toBe(2);
 });
 
-test('a full forest run needs six different clean photos, with touch aiming or manual shooting', () => {
+test('a forest pancake ends the pack chase before a stain or a photo and lets Mi rewear the gown', () => {
+  const r = start(4);
+  wear(r);
+  const gown = r.worn;
+  Object.assign(r.player, { x: 0, z: 2.7 });
+  Object.assign(r.mama, r.player);
+  Object.assign(r.enemies[0], { x: 0, z: 2.7, delay: 0 });
+  input(r, {}, 1);
+  expect(r.full).toBe(10);
+  expect(r.hearts).toBe(2);
+  expect(r.hits).toBe(1);
+  expect(r.worn).toBeNull();
+  expect(r.stain).toBeNull();
+  expect(r.enemies).toHaveLength(0);
+  expect(r.shots).toHaveLength(0);
+  expect(r.progress).toBe(0);
+  expect(r.score).toBe(0);
+  Object.assign(r.player, { x: gown.x, z: gown.z });
+  input(r, {}, 999);
+  expect(r.worn).toBeNull();
+  input(r, {}, 2);
+  expect(r.worn).toBe(gown);
+  expect(r.enemies.length).toBeGreaterThan(0);
+  expect(newRound(r.level).full).toBe(0);
+});
+
+test('water has to reach Mama, then she throws at fixed spots for ten seconds', () => {
+  const r = start(4);
+  const m = r.mama;
+  Object.assign(m, { x: 0, z: 33 });
+  const calls = [];
+  const cmd = { turn: 0, forward: 0, tap: true, aimX: m.x, aimZ: m.z };
+  tick(r, cmd, 0.01, () => {});
+  expect(m.rage).toBe(0);
+  for (let i = 0; i < 35; i++) tick(r, cmd, 0.01, (type, text) => calls.push(text));
+  expect(m.rage).toBeGreaterThan(9.7);
+  expect(calls).toContain('Mi, tak nie wolno!');
+  expect(r.shots).toHaveLength(0);
+  input(r, { tap: true, aimX: m.x, aimZ: m.z }, 90);
+  expect(m.rage).toBeLessThan(9);
+  expect(r.hearts).toBe(3);
+  const spot = m.lob.x;
+  input(r, { turn: 1 }, 39);
+  expect(m.lob.x).toBe(spot);
+  expect(r.player.x - spot).toBeGreaterThan(3);
+  input(r, {}, 90);
+  expect(r.hearts).toBe(3);
+  input(r, {}, 310);
+  expect(r.hearts).toBe(2);
+  expect(r.full).toBeGreaterThan(0);
+  input(r, {}, 460);
+  expect(m.rage).toBe(0);
+  expect(m.lob).toBeNull();
+  expect(newRound(r.level).mama.rage).toBe(0);
+});
+
+const eachMode = test.each(['easy', 'medium', 'hard']);
+
+eachMode('all pancakes in a full ten-second volley on %s can be dodged in place', (mode) => {
+  const r = newRound(makeLevel(4, mode), () => 0.5);
+  const m = r.mama;
+  Object.assign(m, { x: 0, z: r.player.z - 7 });
+  input(r, { tap: true, aimZ: m.z, aimX: m.x }, 30);
+  expect(m.rage).toBeGreaterThan(9.7);
+  const end = r.elapsed + m.rage;
+  let landings = 0;
+  while (r.elapsed < end - 0.001) {
+    const shot = m.lob;
+    const jump = shot && r.player.grounded && shot.windup + shot.flight - shot.age < 0.28;
+    tick(r, { turn: 0, forward: 0, jump }, 0.01, (type) => {
+      if (type === 'landing') landings++;
+    });
+  }
+  expect(landings).toBeGreaterThanOrEqual(3);
+  expect(r.hearts).toBe(3);
+  expect(m.rage).toBe(0);
+  expect(m.lob).toBeNull();
+});
+
+eachMode('a full forest run on %s needs six clean photos with touch aiming or manual shooting', (mode) => {
   for (const auto of [false, true]) {
-    const r = start(4);
+    const r = newRound(makeLevel(4, mode), () => 0.5);
     while (!r.result && r.elapsed < r.level.seconds + 20) {
       const p = r.player;
       const dist = (a) => Math.hypot(a.x - p.x, a.z - p.z);
@@ -154,6 +233,24 @@ test('a full forest run needs six different clean photos, with touch aiming or m
     expect(new Set(r.photos).size).toBe(6);
     expect(r.progress).toBe(6);
   }
+});
+
+test('forest chases scale both pursuers and the delay before reinforcements', () => {
+  const [easy, normal, hard] = ['easy', 'medium', 'hard'].map((key) => {
+    const r = newRound(makeLevel(4, key), () => 0.5);
+    const d = r.dresses[0];
+    Object.assign(r.mama, { x: d.x, z: d.z + 5 });
+    wear(r);
+    return r;
+  });
+  expect(normal.mama.speed).toBe(7.3);
+  expect(easy.mama.speed).toBeLessThan(normal.mama.speed);
+  expect(hard.mama.speed).toBeGreaterThan(normal.mama.speed);
+  expect(easy.enemies[0].speed).toBeLessThan(normal.enemies[0].speed);
+  expect(normal.enemies[0].speed).toBe(9.6);
+  expect(hard.enemies[0].speed).toBeGreaterThan(normal.enemies[0].speed);
+  expect(easy.reinforce).toBeGreaterThan(normal.reinforce);
+  expect(hard.reinforce).toBeLessThan(normal.reinforce);
 });
 
 test('each feather gives points once, plus health on the rocket or time elsewhere', () => {
@@ -198,9 +295,24 @@ test('one swipe changes one lane and each edge stops the rocket', () => {
   expect(-r.player.z).toBeGreaterThan(24);
 });
 
-test('the ribbon course can be mastered with lane changes, jumps and ducks', () => {
+test('a faster rocket also gives less time to recover after a collision', () => {
+  const [easy, normal, hard] = ['easy', 'medium', 'hard'].map((key) => {
+    const r = newRound(makeLevel(5, key), () => 0.5);
+    r.rows[0].blocks[1] = 'gift';
+    for (let i = 0; i < 250 && !r.hits; i++) input(r, {}, 1);
+    expect(r.hits).toBe(1);
+    return r;
+  });
+  expect(easy.player.speed).toBeLessThan(normal.player.speed);
+  expect(hard.player.speed).toBeGreaterThan(normal.player.speed);
+  expect(easy.safe).toBeGreaterThan(normal.safe);
+  expect(normal.safe).toBe(1.8);
+  expect(hard.safe).toBeLessThan(normal.safe);
+});
+
+eachMode('the ribbon course on %s can be mastered with lane changes, jumps and ducks', (mode) => {
   for (const seed of [0.07, 0.43, 0.85]) {
-    const r = newRound(makeLevel(5), () => seed);
+    const r = newRound(makeLevel(5, mode), () => seed);
     let last = -1;
     while (!r.result && r.elapsed < 90) {
       const row = r.rows[r.row];
@@ -218,7 +330,7 @@ test('the ribbon course can be mastered with lane changes, jumps and ducks', () 
     expect(r.result).toBe('won');
     expect(r.progress).toBeGreaterThanOrEqual(r.level.required);
     expect(badges(r)).toEqual([true, true, true]);
-    expect(r.player.speed).toBeGreaterThan(34);
+    expect(r.player.speed).toBeGreaterThan(34 * r.level.difficulty.rocket);
   }
 });
 
@@ -235,16 +347,19 @@ test('gifts, cakes and low bows cost one heart unless dodged correctly', () => {
   expect(r.result).toBe('lost');
 });
 
-test('a finished wreath still requires crossing the line, a shortfall loses', () => {
-  for (const n of [107, 108, 177]) {
-    const r = start(5);
+eachMode('the finish line on %s enforces the flower count shown in the instructions', (mode) => {
+  const level = makeLevel(5, mode);
+  const goal = { easy: 81, medium: 108, hard: 126 }[mode];
+  expect(level.tip).toContain(goal + ' kwiatów');
+  for (const n of [goal - 1, goal, 177]) {
+    const r = newRound(level);
     r.progress = n;
     r.row = r.rows.length;
     input(r);
     expect(r.result).toBeUndefined();
     r.player.z = -r.level.length + 0.1;
     input(r);
-    expect(r.result).toBe(n >= 108 ? 'won' : 'lost');
+    expect(r.result).toBe(n >= goal ? 'won' : 'lost');
   }
 });
 
@@ -300,9 +415,9 @@ test('the first ring returns to the fork, survives falls, and cannot count twice
   expect(newRound(r.level).rings).toEqual([]);
 });
 
-test('both routes are playable in either order with running, jumping and a spin', () => {
+eachMode('both routes on %s are playable in either order with running, jumping and a spin', (mode) => {
   for (const first of [-1, 1]) {
-    const r = start(6);
+    const r = newRound(makeLevel(6, mode));
     let last = -1,
       from = 0;
     while (!r.result && r.elapsed < 110) {
@@ -362,4 +477,20 @@ test('a moving lily carries the player and a jumping player can steer relative t
   input(r, { jump: true, drag: Math.PI / 2, forward: 1 }, 25);
   expect(r.player.x).toBeGreaterThan(a.x + 1.5);
   expect(r.player.z).toBeCloseTo(a.z);
+});
+
+test('river difficulty changes the motion of the lifts and patrols without changing jump height', () => {
+  const steps = ['easy', 'medium', 'hard'].map((key) => {
+    const r = newRound(makeLevel(6, key));
+    const lift = r.islands.find((a) => a.kind === 'lift');
+    input(r, { jump: true }, 1);
+    const y = lift.y, z = r.guards[0].z;
+    input(r, {}, 4);
+    return [Math.abs(lift.y - y), Math.abs(r.guards[0].z - z), r.player.y];
+  });
+  for (const i of [0, 1]) {
+    expect(steps[0][i]).toBeLessThan(steps[1][i]);
+    expect(steps[2][i]).toBeGreaterThan(steps[1][i]);
+  }
+  expect(new Set(steps.map((s) => s[2])).size).toBe(1);
 });

@@ -31,10 +31,9 @@ const adventures = [
     name: 'Rakietą po wianek',
     seconds: 85,
     target: 60,
-    required: 108,
     spacing: 3.4,
     fog: 0xffc7ba,
-    tip: 'Wiatr porwał ślubny wianek! Wskakuj na chili, zbierz 108 kwiatów na nowy i doleć do mety.',
+    tip: 'Wiatr porwał ślubny wianek! Wskakuj na chili, zbierz {flowers} kwiatów na nowy i doleć do mety.',
     guide: [
       'Zmieniaj wstążki, żeby ominąć prezenty. Kwiaty zebrane w serii dodają gazu.',
       'Tort na drodze? {leap} Złote piórko przywraca serce.',
@@ -220,12 +219,13 @@ function returnToFlag(r, index) {
 
 function hopIslands(r, input, dt, emit) {
   const { player: p, islands, level } = r;
+  const tide = r.elapsed * level.difficulty.river;
   for (const a of islands) {
     const base = level.islands[a.id];
     const x = a.x,
       y = a.y;
-    if (a.kind === 'lily') a.x = base.x + 1.55 * Math.sin(r.elapsed * 1.52 + a.id);
-    if (a.kind === 'lift') a.y = base.y + 1.35 * Math.sin(r.elapsed * 1.82 + a.id);
+    if (a.kind === 'lily') a.x = base.x + 1.55 * Math.sin(tide * 1.52 + a.id);
+    if (a.kind === 'lift') a.y = base.y + 1.35 * Math.sin(tide * 1.82 + a.id);
     if (a.id === r.standing) {
       p.x += a.x - x;
       p.y += a.y - y;
@@ -309,8 +309,8 @@ function hopIslands(r, input, dt, emit) {
   }
   for (const guard of r.guards) {
     const a = islands[guard.island];
-    guard.x = a.x + 1.04 * Math.sin(1.9 * r.elapsed + a.id);
-    guard.z = a.z + 0.43 * Math.cos(r.elapsed * 2);
+    guard.x = a.x + 1.04 * Math.sin(1.9 * tide + a.id);
+    guard.z = a.z + 0.43 * Math.cos(tide * 2);
     if (guard.out || Math.abs(p.y - guard.y) > 1.65) continue;
     const d = distance(p, guard);
     const stomp = p.vy < 0 && p.y > guard.y + 0.7 && d < 1.35;
@@ -358,11 +358,12 @@ function newAdventure(level, random) {
     Object.assign(r, {
       dresses,
       worn: null,
+      full: 0,
       photos: [],
       stain: null,
       retry: null,
       pose: 0,
-      mama: { ...level.route[0], yaw: 0 },
+      mama: { ...level.route[0], yaw: 0, lob: null, recovery: 0, retreat: 0, rage: 0 },
       patrol: 1,
       enemies: [],
       shots: [],
@@ -394,7 +395,8 @@ function startChase(r, dress) {
   r.worn = dress;
   r.water = r.level.tank;
   r.fire = r.reload = 0;
-  r.reinforce = 2.85;
+  const pace = r.level.difficulty.pack;
+  r.reinforce = 2.85 / pace;
   const dir = bearing(dress, dress.mirror);
   const count = 4 + r.progress;
   for (let i = 0; i < count; i++) {
@@ -407,7 +409,7 @@ function startChase(r, dress) {
       z: dress.z - Math.cos(dir) * ahead + Math.sin(dir) * cross,
       hp,
       size: hp === 2 ? 1.95 : 1.69,
-      speed: i === 0 ? 9.6 + r.progress * 0.52 : 4.8 + r.progress * 0.43 + r.random(),
+      speed: (i === 0 ? 9.6 + r.progress * 0.52 : 4.8 + r.progress * 0.43 + r.random()) * pace,
       delay: i === 0 ? 0.62 : 0.26 + (i % 3) * 0.08,
       phase: i * 2.4,
       cargo: stains[(i + r.progress) % stains.length],
@@ -484,18 +486,25 @@ function waterPistol(r, input, dt, emit) {
 function spray(r, input, dt, emit) {
   const { player: p, mama: m, level } = r;
   // Mama patrols between the trails and remains a separate threat to hearts.
-  const alert = !r.safe && distance(m, p) < 12;
-  if (distance(m, level.route[r.patrol]) < 0.5) r.patrol = (r.patrol + 1) % level.route.length;
-  m.yaw = bearing(m, alert ? p : level.route[r.patrol]);
-  m.speed = alert ? 7.3 : 4.6;
-  m.x += Math.sin(m.yaw) * m.speed * dt;
-  m.z -= Math.cos(m.yaw) * m.speed * dt;
-  skirtTrees(level, m);
+  const { difficulty } = level;
+  m.rage = m.rage > dt + 1e-8 ? m.rage - dt : 0;
+  const gap = distance(m, p);
+  const alert = m.rage > 0 || (!r.safe && gap < 12 * difficulty.range);
+  const hits = r.hits;
+  const throwing = throwPancake(r, m.rage > 0 && gap < 21, dt, emit);
+  if (r.hits !== hits) return;
+  if (!throwing) {
+    if (distance(m, level.route[r.patrol]) < 0.5) r.patrol = (r.patrol + 1) % level.route.length;
+    m.yaw = bearing(m, alert ? p : level.route[r.patrol]);
+    m.speed = (alert ? 7.3 : 4.6) * difficulty.mama;
+    m.x += Math.sin(m.yaw) * m.speed * dt;
+    m.z -= Math.cos(m.yaw) * m.speed * dt;
+    skirtTrees(level, m);
+  }
   const vulnerable = !r.dash && p.y < 1.4;
-  if (alert && vulnerable && distance(m, p) < 1.45) {
-    hurt(r, emit, 'Naleśnik od Mamy! −1 ♥');
-    r.safe = 4;
-    if (r.result) return;
+  if (!throwing && !r.safe && alert && vulnerable && distance(m, p) < 1.45) {
+    pancakeHit(r, emit);
+    return;
   }
   if (r.stain) {
     r.stain.left -= dt;
@@ -503,7 +512,7 @@ function spray(r, input, dt, emit) {
   }
   if (r.retry && distance(p, r.retry) > 2.6) r.retry = null;
   if (!r.worn && !r.stain) {
-    const dress = r.dresses.find((d) => d !== r.retry && !r.photos.includes(d) && distance(p, d) < 2.15);
+    const dress = nearbyDress(r, 2.15);
     if (dress) {
       startChase(r, dress);
       emit('wear', dress.name + ' · Do lustra!');
@@ -515,6 +524,7 @@ function spray(r, input, dt, emit) {
     r.progress = r.photos.length;
     r.score += 500;
     r.pose = 0.75;
+    m.lob = null;
     r.dash = p.speed = 0;
     r.safe = Math.max(r.safe, 1.4);
     emit('photo', '+500');
@@ -529,13 +539,13 @@ function spray(r, input, dt, emit) {
       z: p.z - Math.cos(dir) * 9,
       hp: 1,
       size: 1.69,
-      speed: 6.5,
+      speed: 6.5 * difficulty.pack,
       delay: 0.46,
       phase: dir,
       cargo: stains[Math.floor(r.random() * stains.length)],
       stun: 0,
     });
-    r.reinforce = 1.65;
+    r.reinforce = 1.65 / difficulty.pack;
   }
   r.chase = alert || !!r.enemies.length;
   for (const a of r.enemies) {
@@ -573,6 +583,14 @@ function spray(r, input, dt, emit) {
       b.life = 0;
       emit('splash', null, hit);
       if (!hit.hp) r.enemies.splice(r.enemies.indexOf(hit), 1);
+    } else if (distance(m, b) < 0.95 && b.y < 2.8) {
+      b.life = 0;
+      emit('splash', null, m);
+      if (!m.rage) {
+        m.rage = rageSeconds;
+        r.chase = true;
+        emit('shout', 'Mi, tak nie wolno!');
+      }
     }
     if (b.life <= 0) r.shots.splice(i, 1);
   }
@@ -582,7 +600,7 @@ function fly(r, input, dt, emit) {
   const { player: p, level } = r;
   r.lane = clamp(r.lane + (input.lane || 0), -1, 1);
   p.x += clamp(r.lane * level.spacing - p.x, -dt * 21, dt * 21);
-  p.speed = 24 - (10 * p.z) / level.length + Math.min(3, Math.floor(r.combo / 6)) * 2;
+  p.speed = (24 - (10 * p.z) / level.length + Math.min(3, Math.floor(r.combo / 6)) * 2) * level.difficulty.rocket;
   p.z -= p.speed * dt;
   r.slide = Math.max(0, r.slide - dt);
   if (input.duck) {
@@ -614,6 +632,8 @@ function fly(r, input, dt, emit) {
         emit,
         block === 'cake' ? 'Tort! Skocz wyżej.' : block === 'bow' ? 'Pod kokardą zrób ślizg!' : 'Omiń prezenty!'
       );
+      // Faster rockets would otherwise skip more obstacles during the same grace period.
+      r.safe *= level.difficulty.time / level.difficulty.rocket;
       r.combo = 0;
     }
     if (!crash && !(center && row.feather)) {

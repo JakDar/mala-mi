@@ -106,16 +106,16 @@ body.mobile .touch{display:block}
   #play{margin:4px auto;padding:5px}
   #pad{bottom:16px;left:16px}
 }
-@media(max-height:680px) and (orientation:portrait),(max-height:360px) and (orientation:landscape){
+@media(max-height:800px) and (orientation:portrait),(max-height:500px) and (orientation:landscape){
   #menu{display:flex;flex-direction:column;padding:12px 16px}
   #menu>*{flex-shrink:0}
   #menu:not(.ended){max-height:73dvh}
   #menu:not(.ended) h1{font-size:23px;margin:4px 0}
   #menu:not(.ended) #guide li{line-height:1.23}
   #menu:not(.ended) #play{margin:4px auto;padding:5px}
-  #play{order:1}
-  #again,.keys{order:2}
-  #photos,#best{order:3}
+  #menu:not(.ended) #play{order:1}
+  #menu:not(.ended) #again,#menu:not(.ended) #medals{order:2}
+  .keys,#best{order:3}
   #intro{margin:2px 0}
   #guide{margin:3px 0}
 }
@@ -123,6 +123,27 @@ body.mobile .touch{display:block}
 #chapters button{font-size:15px;min-width:0;flex:1;border-radius:20px;border:1px solid #d5ab88;background:#fff2d6;color:#773040;padding:5px 0}
 #chapters button[aria-pressed=true]{background:#196d69;color:white;border-color:#196d69}
 #chapters button:disabled{color:#8e7768;background:repeating-linear-gradient(130deg,#ede5da,#ede5da 4px,#f5eddf 4px,#f5eddf 8px);cursor:default}
+#difficulty{display:flex;padding:3px;gap:2px;border-radius:22px;border:1px solid #deb799;background:#f9e8d2;margin:9px auto 3px}
+#difficulty button{flex:1;min-width:0;padding:7px 0;color:#7a3046;border-radius:18px;font-size:14px;white-space:nowrap}
+#difficulty button:hover{background:#fffaee}
+#difficulty button[aria-pressed=true]{color:white;background:#9c254b;box-shadow:0 2px 3px #641f363d}
+#difficulty button:focus-visible{outline:2px solid #176460;outline-offset:1px}
+#pace{color:#864255;font-size:13px}
+#pancakeRule{font-size:14px;line-height:1.24;color:#8f2543;margin:7px 0;text-wrap:pretty}
+#quit{display:block;color:#864255;text-decoration:underline;text-underline-offset:3px;margin:6px auto 0;font-size:14px;order:3}
+@media(min-width:801px) and (max-height:850px){
+  #menu{padding:18px 24px}
+  #menu:not(.ended) h1{font-size:clamp(28px,3.1vw,36px);margin:8px 0}
+  #guide{margin:8px 0}
+  #guide li{margin:7px 0}
+  #play{margin:10px auto 6px}
+}
+@media(max-width:800px),(max-height:600px){
+  #difficulty{margin:6px 0 2px;padding:2px}
+  #difficulty button{font-size:clamp(11px,3.25vw,13px);padding:6px 0}
+  #pace{font-size:12px}
+  #pancakeRule{font-size:12px;margin:4px 0}
+}
 #chapter{font-size:18px;color:#176460}
 #medals{font-size:14px;color:#784343;margin-bottom:10px}
 #intro{margin:8px 0;font-size:16px}
@@ -163,9 +184,28 @@ body.mobile .touch{display:block}
   #hint{bottom:6px}
   #toast{top:34%}
 }
-@media(max-height:610px) and (orientation:portrait){
+@media(max-height:720px) and (orientation:portrait){
   #menu:not(.ended) h1{display:none}
-  #menu:not(.ended) #guide li{font-size:12px}
+  #menu:not(.ended) #guide li{font-size:12px;margin:3px 0}
+}
+@media(max-height:610px) and (orientation:portrait),(max-height:500px) and (orientation:landscape){
+  #menu:not(.ended) #intro{font-size:12px;margin:3px 0;line-height:1.2;text-wrap:pretty}
+  #menu:not(.ended) #difficulty{margin-top:3px}
+  #menu:not(.ended) #guide li{margin:2px 0}
+  #menu:not(.ended) #play{margin:2px auto 8px}
+}
+@media(max-height:610px) and (orientation:portrait){
+  #menu:not(.ended){max-height:77dvh}
+}
+@media(max-height:415px) and (orientation:landscape){
+  #menu:not(.ended)>a{order:4;margin:5px auto}
+  #menu:not(.ended) #chapters{margin-top:0}
+}
+@media(min-width:801px) and (min-height:601px) and (max-height:700px){
+  #menu{padding:14px 18px;font-size:14px}
+  #menu #guide li{font-size:14px;margin:5px 0}
+  #intro,#chapter{font-size:15px}
+  #play{font-size:18px;padding:7px}
 }
 #toast.whisper{top:auto;bottom:15%;font-size:16px}
 .mobile #toast.whisper{bottom:28%;font-size:13px}

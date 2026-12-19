@@ -224,30 +224,41 @@ function buildSnufkin() {
     up = new THREE.Group();
   g.add(up);
   for (const s of [-1, 1]) {
-    g.add(cap(0.071, 0, cGreen, s * 0.1, 0.12, 0.05, s * 0.12, 0.12, 0.45));
-    g.add(ball(0.1, cBoot, s * 0.12, 0.1, 0.55, 1, 0.9, 1.4));
+    const knee = s < 0 ? 0.203 : 0.139;
+    const boot = bead(cBoot, s * 0.119, 0.114, 0.538, 0.085, 0.127, 0.081);
+    boot.rotation.set(0.51, 0, -s * 0.2);
+    g.add(
+      cap(0.058, 0, cGreen, s * 0.083, 0.116, 0.05, s * 0.101, knee, 0.258),
+      cap(0.055, 0, cGreen, s * 0.101, knee, 0.258, s * 0.112, 0.092, 0.465),
+      bead(cBoot, s * 0.112, 0.079, 0.464, 0.071, 0.072, 0.091),
+      boot
+    );
   }
-  up.add(
-    softProfile(cGreen, [
-      [0, 0.047],
-      [0.337, 0.047],
-      [0.351, 0.09],
-      [0.29, 0.34],
-      [0.24, 0.59],
-      [0.226, 0.72],
-      [0.08, 0.81],
-      [0, 0.81],
-    ])
-  );
+  const coat = softProfile(cGreen, [
+    [0, 0.047],
+    [0.204, 0.047],
+    [0.216, 0.084],
+    [0.211, 0.148],
+    [0.174, 0.34],
+    [0.157, 0.454],
+    [0.161, 0.59],
+    [0.176, 0.68],
+    [0.155, 0.73],
+    [0.08, 0.78],
+    [0, 0.78],
+  ]);
+  coat.scale.z = 0.82;
+  up.add(coat);
   const head = new THREE.Group();
   head.position.y = 0.944;
   up.add(head);
   head.add(ball(0.241, cSkin, 0, 0, 0, 1, 0.99, 0.97), bead(cSkin, 0, -0.013, 0.231, 0.05, 0.044, 0.08));
+  head.add(ball(0.24, umber, 0, 0.012, -0.029, 1.09, 0.96, 0.98));
   const blink = expressionEyes(head, 0.085, 0.029, 0.212, 0.048);
   for (const s of [-1, 1]) {
     head.add(bead(peach, s * 0.147, -0.028, 0.182, 0.046, 0.026, 0.024));
     for (let j = 0; j < 3; j++) {
-      const lock = bead(umber, s * (0.184 + 0.021 * j), 0.063 - j * 0.046, 0.122 - 0.038 * j, 0.054, 0.107, 0.041);
+      const lock = bead(umber, s * (0.184 + 0.021 * j), 0.063 - j * 0.046, 0.122 - 0.038 * j, 0.054, 0.107, 0.06);
       lock.rotation.z = s * 0.45;
       head.add(lock);
     }
@@ -298,19 +309,22 @@ function buildSnufkin() {
   feather.rotation.z = -0.49;
   head.add(feather);
   head.add(line(honey, 0.009, [0.153, 0.209, 0.017], [0.219, 0.377, 0.006], [0.305, 0.499, -0.009]));
-  const scarf = ball(0.206, honey, 0, 0.746, 0, 1, 0.39, 1.07);
+  const scarf = ball(0.177, honey, 0, 0.739, 0, 1, 0.36, 0.91);
   up.add(scarf);
-  const knot = bead(honey, -0.17, 0.585, 0.211, 0.065, 0.168, 0.044);
-  knot.rotation.z = -0.42;
-  up.add(knot, bead(honey, -0.108, 0.73, 0.182, 0.087, 0.072, 0.062));
-  for (let j = 0; j < 3; j++) up.add(bead(cClasp, 0, 0.58 - j * 0.14, 0.241 + j * 0.029, 0.021));
+  const knot = bead(honey, -0.113, 0.586, 0.133, 0.045, 0.147, 0.033);
+  knot.rotation.z = -0.29;
+  up.add(knot, bead(honey, -0.084, 0.714, 0.141, 0.064, 0.053, 0.045));
+  for (const [y, z] of [[0.58, 0.133], [0.44, 0.13], [0.3, 0.149]]) up.add(bead(cClasp, 0, y, z, 0.018));
   const harm = new THREE.Mesh(new THREE.BoxGeometry(0.251, 0.062, 0.064), cSilver);
   harm.position.set(0, -0.093, 0.24);
   head.add(harm);
   for (let j = -4; j <= 4; j++) head.add(bead(cocoa, 0.022 * j, -0.092, 0.271, 0.0065, 0.012, 0.005));
   for (const s of [-1, 1]) {
-    up.add(cap(0.069, 0, cGreen, s * 0.202, 0.657, 0.029, s * 0.13, 0.809, 0.201));
-    head.add(bead(cSkin, 0.127 * s, -0.111, 0.247, 0.057, 0.048, 0.045));
+    up.add(
+      cap(0.052, 0, cGreen, s * 0.148, 0.669, 0, s * 0.199, 0.57, 0.095),
+      cap(0.049, 0, cGreen, s * 0.199, 0.57, 0.095, s * 0.13, 0.809, 0.22)
+    );
+    head.add(bead(cSkin, 0.127 * s, -0.111, 0.247, 0.05, 0.044, 0.042));
   }
   joinDetails(head);
   joinDetails(up);
