@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#752042">
+<title>Ślubna przymiarka · Gry Małej Mi</title>
+<link rel="stylesheet" href="przymiarka/style.css">
+</head>
+<body>
+<div id="speed"></div>
+<div id="flash"></div>
+<div id="loading">Otwieramy salon…</div>
+<main id="menu" hidden>
+  <a href="index.html">← Wybór gry</a>
+  <h1>Ślubna <br>przymiarka</h1>
+  <p id="intro">Zrób 6 fotek w&nbsp;sukniach, zanim Mama złapie Cię z&nbsp;naleśnikami.</p>
+  <div id="guide">
+    <p><b>1</b> Wskocz w&nbsp;suknię i&nbsp;leć do lustra po fotkę.</p>
+    <p><b>2</b> Zgub Mamę za parawanem albo przykucnij po cichu w&nbsp;turkusowej kabinie.</p>
+    <p><b>3</b> Podbiegnij do Migotki albo Włóczykija — na chwilę zajmą Mamę.</p>
+  </div>
+  <div id="photos" hidden></div>
+  <div class="keys desktop">W/S · przód i&nbsp;tył &nbsp; A/D · skręt<br>Shift · cicho &nbsp; Spacja · zryw &nbsp; P · pauza</div>
+  <div class="keys touch">Drążek · bieg i&nbsp;skręt &nbsp; » · zryw<br>Przytrzymaj piórko, żeby iść po cichu.</div>
+  <button id="play">▶ &nbsp;Graj</button>
+  <button id="again" hidden>Od początku</button>
+  <small id="best"></small>
+</main>
+<section id="hud" hidden>
+  <div id="stats" class="pill"><span id="hearts"></span><strong id="score"></strong><span id="count"></span></div>
+  <div id="clock" class="pill"></div>
+  <div class="buttons"><button id="sound" aria-label="Dźwięk">♫</button><button id="pause" aria-label="Pauza">Ⅱ</button></div>
+  <canvas id="map" width="300" height="300"></canvas>
+  <div id="status" class="pill"></div>
+  <div id="target" class="pill"><span id="arrow">↑</span><span id="goal"></span></div>
+  <div id="toast" hidden></div>
+  <div id="polaroid" hidden><img alt="Zdjęcie z przymiarki" id="shot"><div id="caption"></div></div>
+  <div id="controls" class="touch">
+    <div id="pad"><div id="thumb"></div></div>
+    <button id="sneak" aria-label="Skradanie"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20 17 7M7 17Q5 3 19 3Q22 8 18 12L14 12 16 14Q13 17 7 17Z"/></svg>Cicho</button>
+    <button id="dash">»<small>Zryw</small></button>
+  </div>
+  <div class="desktop pill" id="hint"></div>
+</section>
+<script src="models.js"></script>
+<script src="przymiarka/round.js"></script>
+<script src="przymiarka/salon.js"></script>
+<script src="przymiarka/birds.js"></script>
+<script src="przymiarka/play.js"></script>
+</body>
+</html>
