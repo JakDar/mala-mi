@@ -18,13 +18,29 @@ The theatre and observatory have moving spotlights that alert Mama unless Mi sne
 - Jump over benches, or run onto a star to vault a hedge and collect a golden
   feather. Each feather grants five seconds once per run. Sneak to bypass a pad.
 - Hide in a booth or visit a friend to lose Mama. The camera flash alerts her.
-- Winning unlocks the next room. Each room awards stars for avoiding hits,
+- Winning unlocks the next stage. Each stage awards stars for avoiding hits,
   collecting all three feathers and beating its time goal. Dress locations and
   mirror assignments shuffle on replay. The browser saves progress, stars, best times and
   high scores locally. Photos last for one attempt.
 
+The observatory unlocks three outdoor stages. An existing save with a win in the
+observatory also unlocks the island. Outside, A/D and the stick steer left and right
+without turning the camera. E still dashes.
+
+- **Wyspa Hatifnatów**. Hold Shift or Woda to spray the nearest active Hattifattener.
+  The yellow ring marks the target. Dodge, jump or dash while the tank refills.
+  Clear four waves of 32 opponents in total.
+- **Bańka nad doliną**. Hold Space or Wzlot to rise, release to descend. W/S or the
+  vertical stick changes speed. Pass through at least 18 of 24 wreaths by the end
+  of the course. A perfect run earns the accuracy star.
+- **Do latarni**. Jump between rafts and moving lily pads. Steer in midair.
+  Hold jump to bounce on landing. A fall costs a heart and sends Mi back to
+  the last red flag. Reach the lighthouse after 24 crossings.
+
 Use `bun test` to test the simulation, including complete runs using movement inputs.
 The `?debug` flag exposes the active round via `window.__salon.round`.
+Use `?debug&level=5` (or any level from 1 to 7) for a practice session
+with all stages available and no reads or writes to the campaign save.
 
 ## Mi Tower — Mała Mi i Papryczkowa Wieża 🌶️
 

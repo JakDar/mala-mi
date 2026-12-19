@@ -2,7 +2,6 @@ function buildSalon(T, scene, round) {
   const { level: salon, dresses } = round;
   const { w: W, d: D, index } = salon;
   const height = (x, z) => ground(salon, x, z);
-  const ceiling = 13 + salon.wing + Math.max(...salon.heights.map((a) => a[1]));
   const tau = Math.PI * 2;
   const mat = (color, roughness = 0.65, options = {}) => new T.MeshStandardMaterial({ color, roughness, ...options });
   const texture = (w, h, draw) => {
@@ -108,6 +107,43 @@ function buildSalon(T, scene, round) {
   function glow(p, x, y, z, size) {
     put(p, new T.Sprite(glowMat), x, y, z).scale.setScalar(size);
   }
+
+  function feather(a, y) {
+    const token = group(scene, a.x, y, a.z);
+    const quill = group(token);
+    quill.rotation.z = -0.42;
+    drum(quill, light, 0, 0, 0, 0.048, 1.9);
+    for (let j = 0; j < 6; j++)
+      for (const s of [-1, 1])
+        oval(quill, gold, s * 0.14, j * 0.21 - 0.34, 0, 0.14, 0.36, 0.076).rotation.z = -s * 0.65;
+    glow(token, 0, 0, 0, 3);
+    batch(token);
+    return token;
+  }
+  if (salon.mode)
+    return buildOutdoors(T, scene, salon, {
+      mat,
+      texture,
+      group,
+      mesh,
+      oval,
+      drum,
+      flat,
+      box,
+      ring,
+      shadow,
+      glow,
+      batch,
+      feather,
+      buildMi,
+      gold,
+      ivory,
+      wood,
+      pink,
+      teal,
+      green,
+    });
+  const ceiling = 13 + salon.wing + Math.max(...salon.heights.map((a) => a[1]));
 
   // Wooden parquet, flocked wallpaper and a woven runner.
   const floor = texture(1024, 1024, (g) => {
@@ -711,16 +747,7 @@ function buildSalon(T, scene, round) {
       oval(point, light, 0, 0.111, 0.56, 0.27, 0.055, 0.62);
     }
     batch(pad);
-    const token = group(scene, a.x, a.y + 5.25, a.z);
-    const quill = group(token);
-    quill.rotation.z = -0.42;
-    drum(quill, light, 0, 0, 0, 0.048, 1.9);
-    for (let j = 0; j < 6; j++)
-      for (const s of [-1, 1])
-        oval(quill, gold, s * 0.14, j * 0.21 - 0.34, 0, 0.14, 0.36, 0.076).rotation.z = -s * 0.65;
-    glow(token, 0, 0, 0, 3);
-    batch(token);
-    return token;
+    return feather(a, a.y + 5.25);
   });
   const coneMat = new T.MeshBasicMaterial({ color: 0xff9a70, opacity: 0.16, transparent: true, depthWrite: false });
   const cone = new T.ConeGeometry(3.12, 10, 24, 1, true);

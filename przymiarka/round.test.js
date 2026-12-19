@@ -1,7 +1,10 @@
 import { test, expect } from 'bun:test';
 import { runInNewContext } from 'node:vm';
 
-const source = await Bun.file(import.meta.dir + '/round.js').text();
+const source =
+  (await Bun.file(import.meta.dir + '/adventures.js').text()) +
+  '\n' +
+  (await Bun.file(import.meta.dir + '/round.js').text());
 const { makeLevel, newRound, tick, waypoint, distance, angle, bearing, clamp, targets, ground, clear, badges } =
   runInNewContext(
     source +

@@ -115,10 +115,10 @@ body.mobile .touch{display:block}
   #intro{margin:2px 0}
   #guide{margin:3px 0}
 }
-#chapters{display:flex;justify-content:center;gap:8px;margin:12px auto 6px}
-#chapters button{font-size:15px;min-width:42px;border-radius:20px;border:1px solid #d5ab88;background:#fff2d6;color:#773040;padding:5px 10px}
+#chapters{display:flex;justify-content:center;gap:clamp(2px,.55vw,8px);width:100%;margin:12px auto 6px}
+#chapters button{font-size:15px;min-width:0;flex:1;border-radius:20px;border:1px solid #d5ab88;background:#fff2d6;color:#773040;padding:5px 0}
 #chapters button[aria-pressed=true]{background:#196d69;color:white;border-color:#196d69}
-#chapters button:disabled{color:#8e7768;background:#efe5d6;cursor:default}
+#chapters button:disabled{color:#8e7768;background:repeating-linear-gradient(130deg,#ede5da,#ede5da 4px,#f5eddf 4px,#f5eddf 8px);cursor:default}
 #chapter{font-size:18px;color:#176460}
 #medals{font-size:14px;color:#784343;margin-bottom:10px}
 #intro{margin:8px 0;font-size:16px}
@@ -130,8 +130,8 @@ body.mobile .touch{display:block}
 #controls button:active{transform:scale(.94);box-shadow:0 0 16px #ffe496}
 @media(max-width:800px),(max-height:600px){
   #progress{left:8px;top:88px;font-size:12px}
-  #chapters{margin:6px auto 4px;gap:6px}
-  #chapters button{padding:3px 7px;min-width:38px;font-size:13px}
+  #chapters{margin:6px auto 4px}
+  #chapters button{font-size:13px}
   #chapter{font-size:15px}
   #intro,#medals{font-size:13px;margin:4px 0}
 }
@@ -162,4 +162,27 @@ body.mobile .touch{display:block}
 #menu.ended #play{margin-top:5px}
 @media(max-height:500px) and (orientation:landscape){
   #menu.ended #photos{grid-template-columns:repeat(6,1fr)}
+}
+.outdoor #hint{white-space:pre-wrap;width:max-content;max-width:95%;text-align:center}
+@media(max-width:390px){
+  #stats{font-size:12px;gap:3px;padding-inline:5px}
+  #clock{left:58%}
+  #progress{font-size:11px}
+}
+.outdoor #progress{left:auto;top:74px;right:170px}
+.outdoor #map{width:136px}
+@media(min-width:801px) and (min-height:601px){
+  .outdoor #target{top:16px;left:calc(50% + 70px);transform:none}
+}
+@media(max-width:800px),(max-height:600px){
+  .outdoor #target{top:88px;left:8px;transform:none}
+  .outdoor #progress{top:49px;right:108px}
+  .outdoor #map{width:91px}
+}
+@media(max-width:359px){
+  .outdoor #status,.outdoor #progress{font-size:11px;padding-inline:5px}
+  .outdoor #progress{right:103px}
+}
+@media(min-width:560px) and (max-height:600px){
+  .outdoor #target{top:9px;left:calc(50% + 45px)}
 }

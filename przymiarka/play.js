@@ -35,6 +35,8 @@ function start(T) {
     time = 0,
     step = 0,
     mamaStep = 0,
+    cameraRise = 0,
+    cameraLead = 0,
     toast = 0,
     flash = 0;
   const records = chapters.map(() => ({ best: 0, stars: 0, fastest: 0 }));
@@ -43,29 +45,41 @@ function start(T) {
     note = 0,
     beat = 0,
     photos = [];
-  try {
-    const save = JSON.parse(localStorage.getItem('mi.wedding.rooms'));
-    if (save) {
-      unlocked = selected = clamp(save.unlocked | 0, 0, chapters.length - 1);
-      records.forEach((v, i) => {
-        v.best = save.records[i].best | 0;
-        v.stars = save.records[i].stars & 7;
-        v.fastest = Number(save.records[i].fastest) || 0;
-      });
-    }
-  } catch {}
+  const params = new URLSearchParams(location.search);
+  const preview = params.has('debug') ? Number(params.get('level')) - 1 : -1;
+  const practice = Number.isInteger(preview) && !!chapters[preview];
+  if (practice) {
+    selected = preview;
+    unlocked = chapters.length - 1;
+  } else {
+    try {
+      const save = JSON.parse(localStorage.getItem('mi.wedding.rooms'));
+      if (save) {
+        unlocked = selected = clamp(save.unlocked | 0, 0, chapters.length - 1);
+        records.forEach((v, i) => {
+          if (!save.records?.[i]) return;
+          v.best = save.records[i].best | 0;
+          v.stars = save.records[i].stars & 7;
+          v.fastest = Number(save.records[i].fastest) || 0;
+        });
+        // Saves made when the observatory was the finale already record the winning time.
+        if (unlocked === 3 && records[3].fastest > 0) unlocked = selected = 4;
+      }
+    } catch {}
+  }
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const input = { forward: 0, turn: 0, drag: 0, jump: false, dash: false, sneak: false };
+  const input = { forward: 0, turn: 0, drag: 0, jump: false, lift: false, dash: false, sneak: false };
   const keys = new Set();
   let stick = null,
     drag = null,
+    lifting = null,
     sneaking = null;
   function resetInput() {
     keys.clear();
     stick = null;
     drag = null;
-    sneaking = null;
-    Object.assign(input, { forward: 0, turn: 0, drag: 0, jump: false, dash: false, sneak: false });
+    lifting = sneaking = null;
+    Object.assign(input, { forward: 0, turn: 0, drag: 0, jump: false, lift: false, dash: false, sneak: false });
     $('thumb').style.transform = '';
   }
   function tone(freq, delay = 0, duration = 0.17, volume = 0.05, type = 'sine') {
@@ -115,24 +129,25 @@ function start(T) {
       scene.add(world);
       salon = makeLevel(index);
       r = newRound(salon);
-      scene.fog = new T.FogExp2(salon.fog, index === 3 ? 0.016 : 0.014);
+      scene.fog = new T.FogExp2(salon.fog, salon.mode === 'flight' ? 0.012 : index === 3 ? 0.016 : 0.014);
       scene.background.set(salon.fog);
-      sun.color.set([0xffefd7, 0xf7ffd2, 0xffd0ad, 0xb3caff][index]);
-      rim.color.set([0xffdee5, 0xd7fff7, 0xff99de, 0x83dcff][index]);
+      sun.color.set([0xffefd7, 0xf7ffd2, 0xffd0ad, 0xb3caff, 0xadcaff, 0xffe6da, 0xfff4da][index]);
+      rim.color.set([0xffdee5, 0xd7fff7, 0xff99de, 0x83dcff, 0xd78fff, 0xffd57f, 0x9eefff][index]);
       room = buildSalon(T, world, r);
-      birds = buildBirds(T, world, salon);
+      birds = !salon.mode && buildBirds(T, world, salon);
       ({ mi, mama, wardrobe, miShadow, mamaShadow, friendModels, props, stands, mirrors } = room);
     } else {
       r = newRound(salon);
-      stands.forEach(({ g }, i) => {
+      stands?.forEach(({ g }, i) => {
         const d = r.dresses[i];
         g.position.set(d.x, d.y, d.z);
         Object.assign(props.find((prop) => prop.g === g).box, { x: d.x, z: d.z });
       });
     }
+    instructions();
     prepareMarkers();
     photos = [];
-    toast = flash = step = beat = 0;
+    toast = flash = step = beat = cameraRise = cameraLead = 0;
     bits.forEach((v) => (v.life = 0));
   }
   const stageButtons = chapters.map((level, i) => {
@@ -145,6 +160,35 @@ function start(T) {
     $('chapters').append(button);
     return button;
   });
+  const guideLines = Array.from($('guide').querySelectorAll('p'));
+  const originalGuide = guideLines.map((p) => p.lastChild.textContent);
+  const desktopKeys = document.querySelector('.keys.desktop'),
+    touchKeys = document.querySelector('.keys.touch');
+  const normalKeys = [desktopKeys.innerHTML, touchKeys.innerHTML, $('sneak').innerHTML];
+  function instructions() {
+    $('hud').classList.toggle('outdoor', !!salon.mode);
+    const flight = salon.mode === 'flight',
+      spray = salon.mode === 'spray';
+    guideLines.forEach((p, i) => (p.lastChild.textContent = (salon.guide || originalGuide)[i]));
+    desktopKeys.innerHTML = salon.mode
+      ? (salon.hint + '    E · zryw    P · pauza').replaceAll('    ', '  |  ')
+      : normalKeys[0];
+    touchKeys.innerHTML = salon.touch?.replace(/ {2,}/g, '  |  ') || normalKeys[1];
+    $('sneak').hidden = !!salon.mode && !spray;
+    $('sneak').innerHTML = spray
+      ? '<svg viewBox="0 0 24 24" fill="#87efff"><path d="M12 1Q4 11 4 15a8 8 0 0 0 16 0Q20 11 12 1"/></svg>Woda'
+      : normalKeys[2];
+    $('sneak').setAttribute('aria-label', spray ? 'Strzelaj wodą' : 'Skradanie');
+    $('jump').querySelector('small').textContent = flight ? 'Wzlot' : 'Skok';
+    $('jump').setAttribute('aria-label', flight ? 'Wzlot' : 'Skok');
+    $('map').hidden = !!salon.mode && !spray;
+  }
+  function counter() {
+    if (!salon.mode) return r.photos.length + '/6';
+    if (salon.mode === 'flight')
+      return r.progress >= salon.required ? '✓ ' + r.progress : r.progress + '/' + salon.required;
+    return r.progress + '/' + salon.total;
+  }
   const objectives = ['Bez straty ♥', '3 piórka', 'Do'];
   function menu(next) {
     mode = next;
@@ -173,7 +217,7 @@ function start(T) {
         });
       }
       try {
-        localStorage.setItem('mi.wedding.rooms', JSON.stringify({ unlocked, records }));
+        if (!practice) localStorage.setItem('mi.wedding.rooms', JSON.stringify({ unlocked, records }));
       } catch {}
     }
     const more = won && selected < chapters.length - 1;
@@ -181,25 +225,24 @@ function start(T) {
     stageButtons.forEach((b, i) => {
       b.disabled = i > unlocked;
       b.setAttribute('aria-pressed', i === selected);
-      b.textContent = i + 1 + (b.disabled ? ' · 🔒' : records[i].stars === 7 ? ' ★' : '');
-      b.setAttribute('aria-label', i + 1 + '. ' + chapters[i].name + (b.disabled ? ' (zamknięta)' : ''));
+      b.textContent = i + 1 + (!b.disabled && records[i].stars === 7 ? '★' : '');
+      b.setAttribute('aria-label', i + 1 + '. ' + chapters[i].name + (b.disabled ? ' (zablokowany)' : ''));
     });
-    $('chapter').textContent = selected + 1 + ' / 4 · ' + salon.name;
+    $('chapter').textContent =
+      (practice ? 'Trening · ' : '') + (selected + 1) + ' / ' + chapters.length + ' · ' + salon.name;
     $('menu').querySelector('h1').textContent = paused
       ? 'Pauza'
       : !ended
         ? 'Ślubna przymiarka'
         : won
-          ? more
-            ? 'Komplet fotek!'
-            : 'Wszystkie sale!'
+          ? salon.success || 'Komplet fotek!'
           : r.result === 'time'
             ? 'Czas minął!'
-            : 'Pora na naleśniki!';
+            : salon.failure || 'Pora na naleśniki!';
     $('intro').textContent =
       ended || paused
-        ? r.photos.length +
-          ' / 6 zdjęć  ·  ' +
+        ? counter() +
+          (salon.mode ? '  ·  ' : ' zdjęć  ·  ') +
           r.score +
           ' pkt' +
           (won ? ' · ' + r.elapsed.toFixed(1).replace('.', ',') + ' s' : '') +
@@ -210,14 +253,14 @@ function start(T) {
       .map(
         (name, i) =>
           ((won ? badges(r)[i] : record.stars & (1 << i)) ? '★ ' : '☆ ') +
-          name +
+          (i === 0 && salon.mode === 'flight' ? 'Bez pudła' : name) +
           (i === 2 ? ' ' + salon.target + ' s' : '')
       )
       .join('  ·  ');
     $('photos').hidden = !ended || !photos.length;
     $('photos').replaceChildren(...photos);
     $('again').hidden = !paused && !more;
-    $('again').textContent = paused ? 'Od początku' : 'Powtórz tę salę';
+    $('again').textContent = paused ? 'Od początku' : 'Powtórz etap';
     $('play').textContent = paused
       ? '▶  Wznów'
       : more
@@ -225,12 +268,14 @@ function start(T) {
         : ended
           ? 'Jeszcze raz'
           : '▶  Graj';
-    $('best').textContent = record.best
-      ? 'Rekord sali · ' +
-        record.best.toLocaleString('pl-PL') +
-        ' pkt' +
-        (record.fastest ? ' · ' + record.fastest.toFixed(1).replace('.', ',') + ' s' : '')
-      : '';
+    $('best').textContent = practice
+      ? 'Trening nie zmienia zapisu gry.'
+      : record.best
+        ? 'Rekord · ' +
+          record.best.toLocaleString('pl-PL') +
+          ' pkt' +
+          (record.fastest ? ' · ' + record.fastest.toFixed(1).replace('.', ',') + ' s' : '')
+        : '';
   }
   function play(retry = false) {
     if (!audio && window.AudioContext) audio = new AudioContext();
@@ -288,7 +333,11 @@ function start(T) {
     e.currentTarget.setPointerCapture(e.pointerId);
     sneaking = e.pointerId;
   };
-  $('jump').onpointerdown = () => (input.jump = true);
+  $('jump').onpointerdown = (e) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    lifting = e.pointerId;
+    input.jump = true;
+  };
   $('dash').onpointerdown = () => (input.dash = true);
   canvas.onpointerdown = (e) => {
     if (mode !== 'run') return;
@@ -308,6 +357,7 @@ function start(T) {
       $('thumb').style.transform = '';
     }
     if (drag?.id === e.pointerId) drag = null;
+    if (lifting === e.pointerId) lifting = null;
     if (sneaking === e.pointerId) sneaking = null;
   }
   addEventListener('pointerup', release);
@@ -316,6 +366,7 @@ function start(T) {
     const down = (a, b) => Number(keys.has(a) || keys.has(b));
     input.forward = stick ? -stick.y : down('KeyW', 'ArrowUp') - down('KeyS', 'ArrowDown');
     input.turn = stick ? stick.x : down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft');
+    input.lift = lifting !== null || keys.has('Space') || (salon.mode === 'flight' && keys.has('ArrowUp'));
     input.sneak = sneaking !== null || !!down('ShiftLeft', 'ShiftRight');
   }
 
@@ -326,19 +377,22 @@ function start(T) {
   petals.frustumCulled = false;
   scene.add(petals);
   let cursor = 0;
-  function burst(n) {
+  function burst(n, at = r.player) {
     for (let i = 0; i < n; i++) {
       const index = cursor++ % bits.length;
       Object.assign(bits[index], {
         life: 0.5 + Math.random() * 0.55,
-        x: r.player.x,
-        y: r.player.y + 0.45 + Math.random(),
-        z: r.player.z,
+        x: at.x,
+        y: (at.y || 0) + 0.45 + Math.random(),
+        z: at.z,
         dx: Math.random() * 6 - 3,
         dy: Math.random() * 5 + 1,
         dz: Math.random() * 6 - 3,
       });
-      petals.setColorAt(index, new T.Color([0xffea80, 0xffffff, 0xff5d74][i % 3]));
+      petals.setColorAt(
+        index,
+        new T.Color((at === r.player ? [0xffea80, 0xffffff, 0xff5d74] : [0x4adbff, 0xffffff, 0x74fff4])[i % 3])
+      );
     }
     petals.instanceColor.needsUpdate = true;
   }
@@ -360,7 +414,17 @@ function start(T) {
     });
     petals.instanceMatrix.needsUpdate = true;
   }
-  function emit(type, text) {
+  function emit(type, text, at) {
+    if (type === 'water') tone(450, 0.01, 0.095, 0.032, 'triangle');
+    if (type === 'splash') {
+      burst(17, at);
+      tone(730, 0, 0.12, 0.038);
+    }
+    if (type === 'ring') {
+      tone(659);
+      tone(987, 0.07);
+      burst(28);
+    }
     if (text) {
       toast = 1.85;
       $('toast').textContent = text;
@@ -414,15 +478,18 @@ function start(T) {
     const p = r.player,
       m = r.mama,
       posing = mode === 'title' || mode === 'end';
-    const dress = posing ? r.worn || r.photos.at(-1) || r.dresses[0] : r.worn;
     const running = posing ? 0 : Math.min(1, Math.abs(p.speed) / 7);
-    wardrobe.forEach((g, i) => (g.visible = dress === r.dresses[i]));
-    mi.dress.visible = !dress;
-    const gown = wardrobe[r.dresses.indexOf(dress)];
-    room.veil.visible = !!dress;
-    room.veil.rotation.x = -0.055 + running * (-0.24 + 0.09 * Math.sin(step - 0.5));
-    room.veil.rotation.z = running * 0.08 * Math.sin(step - 0.4);
-    mi.armL.sleeve.material = mi.armR.sleeve.material = gown?.userData.satin || room.sleeves;
+    let gown;
+    if (!salon.mode) {
+      const dress = posing ? r.worn || r.photos.at(-1) || r.dresses[0] : r.worn;
+      wardrobe.forEach((g, i) => (g.visible = dress === r.dresses[i]));
+      mi.dress.visible = !dress;
+      gown = wardrobe[r.dresses.indexOf(dress)];
+      room.veil.visible = !!dress;
+      room.veil.rotation.x = -0.055 + running * (-0.24 + 0.09 * Math.sin(step - 0.5));
+      room.veil.rotation.z = running * 0.08 * Math.sin(step - 0.4);
+      mi.armL.sleeve.material = mi.armR.sleeve.material = gown?.userData.satin || room.sleeves;
+    }
     const x = posing ? 0 : p.x,
       z = posing ? salon.start.z : p.z;
     const y = posing ? salon.start.y : p.y,
@@ -431,7 +498,7 @@ function start(T) {
     mi.root.rotation.y = posing ? 0.45 + 0.16 * Math.sin(time) : Math.PI - p.yaw;
     miShadow.position.set(x, (posing ? y : p.floor) + 0.082, z);
     miShadow.scale.setScalar(airborne ? 0.73 : 1);
-    tiltFloor(miShadow, x, z, posing || Math.abs(p.floor - ground(salon, x, z)) < 0.1);
+    if (!salon.mode) tiltFloor(miShadow, x, z, posing || Math.abs(p.floor - ground(salon, x, z)) < 0.1);
     step += dt * p.speed * 1.95;
     const stride = Math.sin(step) * running;
     mi.legL.rotation.x = stride * 0.93;
@@ -465,6 +532,7 @@ function start(T) {
     }
     if (gown) gown.rotation.z = 0.064 * Math.sin(step - 0.35) * running;
     mi.dress.rotation.z = 0.07 * Math.sin(step - 0.5) * running;
+    if (salon.mode) return room.update(r, time, posing);
     mama.g.position.set(m.x, m.y + 0.04, m.z);
     mama.g.rotation.y = Math.PI - m.yaw;
     mamaShadow.position.set(m.x, m.y + 0.08, m.z);
@@ -520,6 +588,26 @@ function start(T) {
         innerWidth,
         innerHeight
       );
+    } else if (salon.mode) {
+      const flight = salon.mode === 'flight',
+        spray = salon.mode === 'spray';
+      const back = spray ? 6.6 : flight ? 7 : portrait ? 6.6 : 5.6;
+      const focus = flight ? p.y : spray ? p.y * 0.43 : 1.4 + (p.y - 1.4) * 0.52;
+      const fov = (portrait ? 77 : 62) + (reduce ? 0 : r.dash ? 10 : 0);
+      camera.fov += (fov - camera.fov) * (1 - Math.exp(-8 * dt));
+      const dest = r.rafts && nextRaft(r);
+      const ahead = portrait && dest ? (dest.x - p.x) * 0.31 : 0;
+      const rise = flight ? clamp((salon.gates[r.gate].y - p.y - 0.8) * 0.21, -1.45, 1.45) : 0;
+      const follow = 1 - Math.exp(-7 * dt);
+      cameraLead += (ahead - cameraLead) * follow;
+      cameraRise += (rise - cameraRise) * follow;
+      camera.position.set(p.x, focus + (spray ? 7.25 : flight ? 2.45 : 5.6), p.z + back);
+      camera.lookAt(
+        p.x + cameraLead,
+        focus + (flight ? 1.55 + cameraRise : spray || portrait ? 0 : 0.87),
+        p.z - (spray ? 1.28 : flight ? 7 : 4.7)
+      );
+      if (!reduce && flight) camera.rotateZ(-input.turn * 0.042);
     } else {
       const kx = -Math.sin(p.yaw),
         kz = Math.cos(p.yaw);
@@ -540,6 +628,7 @@ function start(T) {
     }
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
+    if (salon.mode) return;
     props.forEach(({ g, box }) => {
       const d = distance(camera.position, box);
       const structure = box.h > 5;
@@ -617,6 +706,7 @@ function start(T) {
     markers.forEach((m) => m.tag.remove());
     markers.length = 0;
     goal = guide = null;
+    if (salon.mode) return;
     r.dresses.forEach((d) => marker(d, d.name, '#b82053', 3.3, () => !r.worn && !r.photos.includes(d)));
     salon.mirrors.forEach((m) =>
       marker(
@@ -631,8 +721,51 @@ function start(T) {
     salon.friends.forEach((f, i) => marker(f, i ? 'Włóczykij' : 'Migotka', '#824b97', 3.6, () => !r.help[i]));
   }
   const v = new T.Vector3();
-  function hud() {
-    const p = r.player;
+  function outdoorHud(p) {
+    let target, title;
+    if (salon.mode === 'spray') {
+      target = r.aim;
+      title = target
+        ? (r.chase ? 'Uważaj!' : 'Hatifnat') + ' · ' + Math.ceil(distance(p, target)) + ' m'
+        : 'Fala ' + r.wave + ' z ' + waveSizes.length;
+      $('status').textContent = r.reload
+        ? 'Dolewka · ' + r.reload.toFixed(1) + ' s'
+        : 'Fala ' + r.wave + ' · Woda ' + r.water + '/' + salon.tank;
+      radar.clearRect(0, 0, 300, 300);
+      radar.save();
+      radar.translate(150, 150);
+      function spot(a, color, size) {
+        radar.fillStyle = color;
+        radar.beginPath();
+        radar.arc(a.x * 9, a.z * 9, size, 0, Math.PI * 2);
+        radar.fill();
+      }
+      spot({ x: 0, z: 0 }, '#174b55', 144);
+      for (const a of salon.pads) if (!r.feathers.includes(a)) spot(a, '#ffb32a', 9);
+      for (const a of r.enemies) spot(a, a === target ? '#ff6488' : '#fcfffc', a.delay > 0 ? 5 : 10);
+      spot(p, '#ffcc42', 12);
+      radar.restore();
+    } else if (salon.mode === 'flight') {
+      target = salon.gates[r.gate];
+      const rise = target.y - p.y - 0.8;
+      title =
+        (Math.abs(rise) < 1.9 ? 'Prosto' : rise > 0 ? 'W górę' : 'W dół') + ' · ' + Math.ceil(p.z - target.z) + ' m';
+      $('status').textContent = 'Wianek ' + (r.gate + 1) + ' z ' + salon.total;
+    } else {
+      target = nextRaft(r);
+      title =
+        (target.flag ? 'Do flagi' : target.moving ? 'Na lilię' : 'Na tratwę') +
+        ' · ' +
+        Math.ceil(distance(p, target)) +
+        ' m';
+      $('status').textContent = 'Do latarni · ' + Math.max(0, Math.ceil(p.z - r.rafts.at(-1).z)) + ' m';
+    }
+    $('arrow').hidden = !target;
+    $('arrow').style.transform = 'rotate(' + (target ? bearing(p, target) : 0) + 'rad)';
+    $('goal').textContent = title;
+    $('hint').textContent = salon.hint + '    E · ' + (r.cooldown ? r.cooldown.toFixed(1) + ' s' : 'zryw');
+  }
+  function salonHud(p, danger) {
     const options = targets(r);
     if (!options.includes(goal) || r.elapsed >= guideTime || distance(p, guide) < 1.2) {
       // Keep a stable destination as the player detours through an arch.
@@ -649,15 +782,6 @@ function start(T) {
       ' · ' +
       Math.ceil(distance(p, goal)) +
       ' m';
-    $('progress').textContent = selected + 1 + '/4 · ' + salon.name + ' · ' + r.feathers.length + '/3 ★';
-    $('hearts').textContent = '♥'.repeat(r.hearts);
-    $('score').textContent = r.score + ' pkt';
-    $('count').textContent = r.photos.length + '/6';
-    const t = Math.ceil(r.left);
-    $('clock').textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
-    $('clock').style.color = t <= 10 ? '#ff8b89' : '';
-    const danger = r.chase && !r.hidden && !r.safe;
-    $('status').style.background = danger ? '#bd1e3c' : '#341828db';
     $('status').textContent = r.hidden
       ? 'Ukryta'
       : r.safe
@@ -673,19 +797,6 @@ function start(T) {
       (r.chain ? 'Seria ×' + r.combo + ' · ' + Math.ceil(r.chain) + ' s    |    ' : '') +
       'WASD · ruch    Shift · cicho    Spacja · skok    E · ' +
       (r.cooldown ? r.cooldown.toFixed(1) + ' s' : 'zryw');
-    $('dash').querySelector('small').textContent = r.cooldown ? r.cooldown.toFixed(1) + ' s' : 'Zryw';
-    $('dash').style.opacity = r.cooldown ? 0.55 : 1;
-    $('sneak').classList.toggle('active', !!r.sneak);
-    $('polaroid').hidden = !r.pose;
-    $('toast').hidden = r.pose || toast <= 0;
-    $('toast').classList.remove('whisper');
-    if (toast <= 0 && !r.pose && !r.secret && distance(p, salon.friends[0]) < 7) {
-      $('toast').hidden = false;
-      $('toast').classList.add('whisper');
-      $('toast').textContent = 'Migotka szepcze „Ciii… bo spłoszysz!”';
-    }
-    $('speed').style.opacity = reduce ? 0 : clamp((Math.abs(p.speed) - 6) * 0.05, 0, 0.7);
-    $('flash').style.opacity = reduce ? 0 : flash;
     radar.clearRect(0, 0, 300, 300);
     radar.save();
     radar.translate(150, 150);
@@ -751,6 +862,39 @@ function start(T) {
     radar.fill();
   }
 
+  function hud() {
+    const p = r.player;
+    $('progress').textContent =
+      (salon.mode ? '' : selected + 1 + '/' + chapters.length + ' · ' + salon.name + ' · ') +
+      r.feathers.length +
+      '/3 ★';
+    $('hearts').textContent =
+      salon.mode === 'flight' ? '× ' + r.hits + '/' + (salon.total - salon.required) : '♥'.repeat(r.hearts);
+    $('score').textContent = r.score + ' pkt';
+    $('count').textContent = counter();
+    const t = Math.ceil(r.left);
+    $('clock').textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+    $('clock').style.color = t <= 10 ? '#ff8b89' : '';
+    const danger = r.chase && !r.hidden && !r.safe;
+    $('status').style.background = danger ? '#bd1e3c' : '#341828db';
+    $('dash').querySelector('small').textContent = r.cooldown ? r.cooldown.toFixed(1) + ' s' : 'Zryw';
+    $('dash').style.opacity = r.cooldown ? 0.55 : 1;
+    $('sneak').classList.toggle('active', !!r.sneak || (salon.mode === 'spray' && input.sneak));
+    $('polaroid').hidden = !r.pose;
+    $('toast').hidden = r.pose || toast <= 0;
+    $('toast').classList.remove('whisper');
+    if (!salon.mode && toast <= 0 && !r.pose && !r.secret && distance(p, salon.friends[0]) < 7) {
+      $('toast').hidden = false;
+      $('toast').classList.add('whisper');
+      $('toast').textContent = 'Migotka szepcze „Ciii… bo spłoszysz!”';
+    }
+    $('speed').style.opacity = reduce ? 0 : clamp((Math.abs(p.speed) - 6) * 0.05, 0, 0.7);
+    $('flash').style.opacity = reduce ? 0 : flash;
+    $('arrow').hidden = false;
+    if (salon.mode) outdoorHud(p);
+    else salonHud(p, danger);
+  }
+
   // Scale only the WebGL buffer. The controls and radar stay at native CSS resolution.
   let ceiling,
     sampleTime = 0,
@@ -811,7 +955,7 @@ function start(T) {
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
   }
-  if (new URLSearchParams(location.search).has('debug')) {
+  if (params.has('debug')) {
     window.__salon = {
       get round() {
         return r;

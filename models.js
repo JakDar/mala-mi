@@ -774,3 +774,21 @@ function buildMamma() {
 }
 return { buildMi, buildMamma, buildSnufkin, buildMoomin, cBlack, ball, cap };
 }
+
+function hatifnatParts(THREE) {
+  // slim sock/mushroom-stalk silhouette with a ragged hem
+  const prof = [[0.24, 0], [0.225, 0.06], [0.2, 0.3], [0.185, 0.7], [0.178, 1.1]].map(([r, y]) => new THREE.Vector2(r, y));
+  for (let i = 1; i <= 8; i++) { const a = i / 8 * Math.PI / 2; prof.push(new THREE.Vector2(Math.max(0.001, 0.178 * Math.cos(a)), 1.1 + 0.3 * Math.sin(a))); }
+  const g = new THREE.LatheGeometry(prof, 28);
+  const pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i); if (y > 0.15) continue;
+    const a = Math.atan2(pos.getX(i), pos.getZ(i)), k = 1 - y / 0.15;
+    pos.setY(i, y + k * 0.018 * Math.sin(a * 9));
+  }
+  g.computeVertexNormals();
+  const hatFingerGeo = new THREE.CapsuleGeometry(0.024, 0.24, 3, 6);
+  hatFingerGeo.translate(0, 0.14, 0);
+  const hatEyeGeo = new THREE.SphereGeometry(0.062, 14, 10);
+  return { hatBodyGeo: g, hatFingerGeo, hatEyeGeo };
+}

@@ -127,6 +127,7 @@ const chapters = [
     names: ['Jutrzenka', 'Kometa', 'Słoneczny pył', 'Mgławica', 'Księżycowa', 'Zorza'],
     colors: [0xffa5aa, 0x6bbaff, 0xffdd85, 0xab8bff, 0xc0e2ff, 0x69ffd5],
   },
+  ...adventures,
 ];
 function elevation(profile, pos) {
   for (let i = 1; i < profile.length; i++) {
@@ -141,6 +142,7 @@ function ground(level, x, z) {
 }
 function makeLevel(index) {
   const level = { ...chapters[index], index };
+  if (level.mode) return adventureLevel(level);
   const { w, d } = level;
   const at = (x, z) => ({ x, z, y: ground(level, x, z) });
   const walls = [],
@@ -245,6 +247,7 @@ function move(level, p, dx, dz) {
   p.z = clamp(p.z, 1 - level.d, level.d - 1);
 }
 function newRound(level = makeLevel(0), random = Math.random) {
+  if (level.mode) return newAdventure(level, random);
   const order = [0, 1, 2, 3, 4, 5];
   const from = level.index ? 0 : 1;
   for (let i = 5; i > from; i--) {
@@ -441,6 +444,7 @@ function run(r, input, dt, emit) {
 
 function tick(r, input, dt, emit) {
   if (r.result) return;
+  if (r.level.mode) return tickAdventure(r, input, dt, emit);
   if (r.pose > 0) {
     r.pose = Math.max(0, r.pose - dt);
     if (!r.pose) {
