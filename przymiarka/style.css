@@ -115,3 +115,51 @@ body.mobile .touch{display:block}
   #intro{margin:2px 0}
   #guide{margin:3px 0}
 }
+#chapters{display:flex;justify-content:center;gap:8px;margin:12px auto 6px}
+#chapters button{font-size:15px;min-width:42px;border-radius:20px;border:1px solid #d5ab88;background:#fff2d6;color:#773040;padding:5px 10px}
+#chapters button[aria-pressed=true]{background:#196d69;color:white;border-color:#196d69}
+#chapters button:disabled{color:#8e7768;background:#efe5d6;cursor:default}
+#chapter{font-size:18px;color:#176460}
+#medals{font-size:14px;color:#784343;margin-bottom:10px}
+#intro{margin:8px 0;font-size:16px}
+#progress{top:121px;left:18px;font-size:14px;color:#ffdd91}
+#jump{right:18px;width:82px;height:82px;line-height:1;font-size:34px!important;background:#14685ed9!important}
+#jump small{font-size:13px}
+#controls #dash{bottom:124px;right:15px;width:65px;height:65px}
+#controls #sneak{right:110px;bottom:54px!important;width:60px;height:60px}
+#controls button:active{transform:scale(.94);box-shadow:0 0 16px #ffe496}
+@media(max-width:800px),(max-height:600px){
+  #progress{left:8px;top:88px;font-size:12px}
+  #chapters{margin:6px auto 4px;gap:6px}
+  #chapters button{padding:3px 7px;min-width:38px;font-size:13px}
+  #chapter{font-size:15px}
+  #intro,#medals{font-size:13px;margin:4px 0}
+}
+@media(max-width:620px) and (orientation:portrait){
+  #target{top:125px;font-size:12px}
+  #toast{top:26%}
+  #controls #sneak{right:100px;bottom:104px!important}
+}
+@media(max-width:359px){
+  #pad{left:10px;width:110px;height:110px}
+  #thumb{left:27px;top:27px}
+  #jump{width:72px;height:72px}
+  #controls #sneak{right:87px}
+}
+@media(max-height:500px) and (orientation:landscape){
+  #guide{display:none}
+  #controls #dash{bottom:112px}
+  #hint{bottom:6px}
+  #toast{top:34%}
+}
+#toast.whisper{top:auto;bottom:15%;font-size:16px}
+.mobile #toast.whisper{bottom:28%;font-size:13px}
+@media (max-width:620px) and (orientation:portrait){
+  #toast{top:29%;font-size:13px}
+}
+#menu.ended .keys{display:none}
+#menu.ended h1{font-size:clamp(28px,3vw,40px);margin:10px 0}
+#menu.ended #play{margin-top:5px}
+@media(max-height:500px) and (orientation:landscape){
+  #menu.ended #photos{grid-template-columns:repeat(6,1fr)}
+}

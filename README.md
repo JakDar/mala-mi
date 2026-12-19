@@ -6,16 +6,24 @@ It links to Mi Tower and Ślubna przymiarka. Both games share the character rigs
 
 ## Ślubna przymiarka
 
-Open `przymiarka.html` in a WebGL 2 browser. Pick up a dress and reach any of
-the three mirrors for a photo. Collect all six photos in 105 seconds. The flash
-alerts Moominmamma. Break her line of sight behind a screen, walk quietly or
-sneak inside a turquoise fitting booth. The photo album lasts one run. The
-best score stays in local storage.
+Open `przymiarka.html` in a WebGL 2 browser. Take six photos in each of four rooms.
+The ballroom accepts any mirror. Later dresses have matching mirrors, shown by the
+compass. The layouts include side galleries, raised displays and spring pads.
+The theatre and observatory have moving spotlights that alert Mama unless Mi sneaks.
 
-- Desktop: W/S move, A/D turn, Shift sneaks, Space dashes, P or Esc pauses, M toggles audio.
-- Touch: steer with the left stick, hold the feather to sneak, tap the arrows to dash.
+- Use W/S to run or back up, A/D to turn, Space to jump, E to dash, Shift to sneak,
+  P or Esc to pause and M to toggle audio. The arrow keys also work.
+- On touchscreens, steer with the stick, drag the view to turn, tap Skok or Zryw
+  and hold the feather button to sneak.
+- Jump over benches, or run onto a star to vault a hedge and collect a golden
+  feather. Each feather grants five seconds once per run. Sneak to bypass a pad.
+- Hide in a booth or visit a friend to lose Mama. The camera flash alerts her.
+- Winning unlocks the next room. Each room awards stars for avoiding hits,
+  collecting all three feathers and beating its time goal. Dress locations and
+  mirror assignments shuffle on replay. The browser saves progress, stars, best times and
+  high scores locally. Photos last for one attempt.
 
-Use `bun test przymiarka/round.test.js` to test the simulation, including a full run.
+Use `bun test` to test the simulation, including complete runs using movement inputs.
 The `?debug` flag exposes the active round via `window.__salon.round`.
 
 ## Mi Tower — Mała Mi i Papryczkowa Wieża 🌶️

@@ -939,6 +939,7 @@ function updateCameos(dt, t) {
   for (const c of cameos) {
     if (!c.g.parent || Math.abs(c.y - P.y) > 25) continue;
     const ph = t + c.phase;
+    c.blink?.(ph, Math.sin(ph));
     if (c.kind === 'snufkin') {
       c.head.rotation.z = Math.sin(ph * 4.2) * 0.12; c.up.rotation.x = Math.sin(ph * 2.1) * 0.05;
       if ((c.noteT -= dt) < 0) { c.noteT = rand(0.5, 0.9); floatText(pick(['♪', '♫', '♬']), polar(c.theta + rand(-0.05, 0.05), 6.6, c.y + 1.3), '#8fe39a', 26, 1.6); }
@@ -1718,6 +1719,7 @@ function updateMama(dt, t) {
   else A.set(-1.25 + Math.sin(t * 6) * 0.06, 0, 0.12);
   m.plate.rotation.set(-A.x, -A.y, -A.z);
   m.head.rotation.z = Math.sin(t * 2.4) * 0.07;
+  m.blink(t, Math.sin(t * 1.7), waving);
 }
 
 const _pc = new THREE.Vector3(), _tmp = new THREE.Vector3();
@@ -1864,11 +1866,9 @@ function animateMi(dt, t) {
   M.bunV += (-140 * M.bunA - 6 * M.bunV) * dt; M.bunA += M.bunV * dt;
   M.bun.rotation.x = clamp(M.bunA * 0.05, -0.6, 0.6) - P.vx / MAX_SPEED * 0.12 * P.facing * 0;
   M.bun.rotation.z = Math.sin(t * 2.3) * 0.04 + clamp(M.bunA * 0.03, -0.4, 0.4);
-  // blink
-  M.blink -= dt;
-  if (M.blink < 0) M.blink = rand(1.8, 4.5);
-  const glee = !P.frozen && (G.powers.fire > 0 || P.rocketT > 0 || P.spinning || G.combo >= 2 || (G.chainTimer > 1.2 && G.chain > 0));
-  M.expression(glee, M.blink < .12);
+  const glee = G.powers.fire > 0 || P.rocketT > 0 || P.spinning || G.combo >= 2 || (G.chainTimer > 1.2 && G.chain > 0);
+  const mood = P.frozen || P.vy < -12 ? 'oh' : glee ? 'grin' : moving ? 'cheeky' : 'smile';
+  M.expression(mood, dt, moving ? P.facing * .55 : Math.sin(t * 1.4) * .32);
   // fire tint
   const fire = G.powers.fire > 0 ? 1 : 0;
   M.skinMat.color.lerp(_c.set(fire ? 0xff7050 : 0xffffff), damp(6, dt));

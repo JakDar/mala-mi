@@ -16,7 +16,7 @@ function start(T) {
   const canvas = renderer.domElement;
   document.body.prepend(canvas);
   const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(60, 1, 0.05, 94);
+    camera = new T.PerspectiveCamera(60, 1, 0.06, 135);
   scene.background = new T.Color(0xffdebd);
   scene.fog = new T.FogExp2(0xffd5bc, 0.023);
   scene.add(new T.HemisphereLight(0xfff5ed, 0xffb5c3, 1.37));
@@ -26,27 +26,36 @@ function start(T) {
   const rim = new T.DirectionalLight(0xffdee5, 0.88);
   rim.position.set(-5, 3, -4);
   scene.add(rim);
-  const room = buildSalon(T, scene),
-    birds = buildBirds(T, scene);
-  const { mi, mama, wardrobe, miShadow, mamaShadow, friendModels, props, stands, mirrors } = room;
-  let r = newRound(),
-    mode = 'title',
+  let world, room, birds, mi, mama, wardrobe, miShadow, mamaShadow, friendModels, props, stands, mirrors;
+  let r,
+    salon,
+    selected = 0,
+    unlocked = 0;
+  let mode = 'title',
     time = 0,
     step = 0,
     mamaStep = 0,
     toast = 0,
     flash = 0;
-  let best = 0,
-    audio,
+  const records = chapters.map(() => ({ best: 0, stars: 0, fastest: 0 }));
+  let audio,
     sound = true,
     note = 0,
     beat = 0,
     photos = [];
   try {
-    best = Number(localStorage.getItem('mi.wedding.best')) || 0;
+    const save = JSON.parse(localStorage.getItem('mi.wedding.rooms'));
+    if (save) {
+      unlocked = selected = clamp(save.unlocked | 0, 0, chapters.length - 1);
+      records.forEach((v, i) => {
+        v.best = save.records[i].best | 0;
+        v.stars = save.records[i].stars & 7;
+        v.fastest = Number(save.records[i].fastest) || 0;
+      });
+    }
   } catch {}
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const input = { forward: 0, turn: 0, drag: 0, dash: false, sneak: false };
+  const input = { forward: 0, turn: 0, drag: 0, jump: false, dash: false, sneak: false };
   const keys = new Set();
   let stick = null,
     drag = null,
@@ -56,7 +65,7 @@ function start(T) {
     stick = null;
     drag = null;
     sneaking = null;
-    Object.assign(input, { forward: 0, turn: 0, drag: 0, dash: false, sneak: false });
+    Object.assign(input, { forward: 0, turn: 0, drag: 0, jump: false, dash: false, sneak: false });
     $('thumb').style.transform = '';
   }
   function tone(freq, delay = 0, duration = 0.17, volume = 0.05, type = 'sine') {
@@ -86,64 +95,157 @@ function start(T) {
     if (note % 4 === 0) tone(r.chase ? 73 : 98, 0, 0.36, 0.04);
     note = (note + 1) % notes.length;
   }
+  function loadStage(index) {
+    selected = index;
+    if (salon?.index !== index) {
+      if (world) {
+        const resources = new Set();
+        world.traverse((o) => {
+          if (o.geometry) resources.add(o.geometry);
+          if (o.material) {
+            resources.add(o.material);
+            if (o.material.map) resources.add(o.material.map);
+          }
+          if (o.isInstancedMesh) resources.add(o);
+        });
+        world.removeFromParent();
+        resources.forEach((o) => o.dispose());
+      }
+      world = new T.Group();
+      scene.add(world);
+      salon = makeLevel(index);
+      r = newRound(salon);
+      scene.fog = new T.FogExp2(salon.fog, index === 3 ? 0.016 : 0.014);
+      scene.background.set(salon.fog);
+      sun.color.set([0xffefd7, 0xf7ffd2, 0xffd0ad, 0xb3caff][index]);
+      rim.color.set([0xffdee5, 0xd7fff7, 0xff99de, 0x83dcff][index]);
+      room = buildSalon(T, world, r);
+      birds = buildBirds(T, world, salon);
+      ({ mi, mama, wardrobe, miShadow, mamaShadow, friendModels, props, stands, mirrors } = room);
+    } else {
+      r = newRound(salon);
+      stands.forEach(({ g }, i) => {
+        const d = r.dresses[i];
+        g.position.set(d.x, d.y, d.z);
+        Object.assign(props.find((prop) => prop.g === g).box, { x: d.x, z: d.z });
+      });
+    }
+    prepareMarkers();
+    photos = [];
+    toast = flash = step = beat = 0;
+    bits.forEach((v) => (v.life = 0));
+  }
+  const stageButtons = chapters.map((level, i) => {
+    const button = document.createElement('button');
+    button.title = level.name;
+    button.onclick = () => {
+      loadStage(i);
+      menu('title');
+    };
+    $('chapters').append(button);
+    return button;
+  });
+  const objectives = ['Bez straty ♥', '3 piórka', 'Do'];
   function menu(next) {
     mode = next;
     resetInput();
     const ended = mode === 'end',
-      paused = mode === 'pause',
-      title = mode === 'title';
+      paused = mode === 'pause';
     $('menu').hidden = mode === 'run';
+    $('menu').classList.toggle('ended', ended);
+    $('menu').scrollTop = 0;
     $('hud').hidden = mode !== 'run';
-    $('flash').style.opacity = 0;
-    $('speed').style.opacity = 0;
+    $('flash').style.opacity = $('speed').style.opacity = 0;
     if (mode === 'run') {
       previous = performance.now();
       lastHUD = 0;
       return;
     }
+    const won = ended && r.result === 'won',
+      record = records[selected];
     if (ended) {
-      best = Math.max(best, r.score);
+      record.best = Math.max(record.best, r.score);
+      if (won) {
+        record.fastest = Math.min(r.elapsed, record.fastest || Infinity);
+        unlocked = Math.max(unlocked, Math.min(chapters.length - 1, selected + 1));
+        badges(r).forEach((ok, i) => {
+          if (ok) record.stars |= 1 << i;
+        });
+      }
       try {
-        localStorage.setItem('mi.wedding.best', best);
+        localStorage.setItem('mi.wedding.rooms', JSON.stringify({ unlocked, records }));
       } catch {}
     }
+    const more = won && selected < chapters.length - 1;
+    $('chapters').hidden = paused;
+    stageButtons.forEach((b, i) => {
+      b.disabled = i > unlocked;
+      b.setAttribute('aria-pressed', i === selected);
+      b.textContent = i + 1 + (b.disabled ? ' · 🔒' : records[i].stars === 7 ? ' ★' : '');
+      b.setAttribute('aria-label', i + 1 + '. ' + chapters[i].name + (b.disabled ? ' (zamknięta)' : ''));
+    });
+    $('chapter').textContent = selected + 1 + ' / 4 · ' + salon.name;
+    $('menu').querySelector('h1').textContent = paused
+      ? 'Pauza'
+      : !ended
+        ? 'Ślubna przymiarka'
+        : won
+          ? more
+            ? 'Komplet fotek!'
+            : 'Wszystkie sale!'
+          : r.result === 'time'
+            ? 'Czas minął!'
+            : 'Pora na naleśniki!';
+    $('intro').textContent =
+      ended || paused
+        ? r.photos.length +
+          ' / 6 zdjęć  ·  ' +
+          r.score +
+          ' pkt' +
+          (won ? ' · ' + r.elapsed.toFixed(1).replace('.', ',') + ' s' : '') +
+          (r.secret ? '  ·  Raniuszki ♥' : '')
+        : salon.tip;
     $('guide').hidden = ended;
+    $('medals').textContent = objectives
+      .map(
+        (name, i) =>
+          ((won ? badges(r)[i] : record.stars & (1 << i)) ? '★ ' : '☆ ') +
+          name +
+          (i === 2 ? ' ' + salon.target + ' s' : '')
+      )
+      .join('  ·  ');
     $('photos').hidden = !ended || !photos.length;
     $('photos').replaceChildren(...photos);
-    $('again').hidden = !paused;
-    $('play').textContent = paused ? '▶  Wznów' : ended ? 'Jeszcze raz' : '▶  Graj';
-    $('best').textContent = best ? 'Rekord · ' + best.toLocaleString('pl-PL') + ' pkt' : '';
-    if (!title) {
-      $('menu').querySelector('h1').textContent = paused
-        ? 'Pauza'
-        : { won: 'Komplet fotek!', time: 'Czas minął!', caught: 'Pora na naleśniki!' }[r.result];
-      $('intro').textContent =
-        r.photos.length + ' / 6 zdjęć  ·  ' + r.score + ' pkt' + (r.secret ? '  ·  Raniuszki ♥' : '');
-    }
+    $('again').hidden = !paused && !more;
+    $('again').textContent = paused ? 'Od początku' : 'Powtórz tę salę';
+    $('play').textContent = paused
+      ? '▶  Wznów'
+      : more
+        ? 'Dalej · ' + chapters[selected + 1].name
+        : ended
+          ? 'Jeszcze raz'
+          : '▶  Graj';
+    $('best').textContent = record.best
+      ? 'Rekord sali · ' +
+        record.best.toLocaleString('pl-PL') +
+        ' pkt' +
+        (record.fastest ? ' · ' + record.fastest.toFixed(1).replace('.', ',') + ' s' : '')
+      : '';
   }
-  function play() {
+  function play(retry = false) {
     if (!audio && window.AudioContext) audio = new AudioContext();
     audio?.resume();
-
-    if (mode !== 'pause') {
-      r = newRound();
-      photos = [];
-      toast = 0;
-      flash = 0;
+    if (mode !== 'pause' || retry) {
+      if (mode !== 'title')
+        loadStage(!retry && r.result === 'won' && selected < chapters.length - 1 ? selected + 1 : selected);
       camera.fov = 65;
-      step = 0;
-      beat = 0;
-      bits.forEach((v) => (v.life = 0));
     }
     menu('run');
     tone(523);
     tone(784, 0.09);
   }
-  $('play').onclick = play;
-  $('again').onclick = () => {
-    mode = 'end';
-    play();
-  };
+  $('play').onclick = () => play();
+  $('again').onclick = () => play(true);
   $('pause').onclick = () => menu('pause');
   $('sound').onclick = () => {
     sound = !sound;
@@ -164,8 +266,9 @@ function start(T) {
     keys.add(e.code);
     if (e.code === 'Space') {
       e.preventDefault();
-      input.dash = true;
+      input.jump = true;
     }
+    if (e.code === 'KeyE' || e.code === 'KeyX') input.dash = true;
     if (e.code === 'KeyM') $('sound').click();
   });
   addEventListener('keyup', (e) => keys.delete(e.code));
@@ -185,6 +288,7 @@ function start(T) {
     e.currentTarget.setPointerCapture(e.pointerId);
     sneaking = e.pointerId;
   };
+  $('jump').onpointerdown = () => (input.jump = true);
   $('dash').onpointerdown = () => (input.dash = true);
   canvas.onpointerdown = (e) => {
     if (mode !== 'run') return;
@@ -228,7 +332,7 @@ function start(T) {
       Object.assign(bits[index], {
         life: 0.5 + Math.random() * 0.55,
         x: r.player.x,
-        y: 0.45 + Math.random(),
+        y: r.player.y + 0.45 + Math.random(),
         z: r.player.z,
         dx: Math.random() * 6 - 3,
         dy: Math.random() * 5 + 1,
@@ -271,6 +375,16 @@ function start(T) {
       tone(330, 0.16);
       tone(415, 0.32);
     }
+    if (type === 'jump' || type === 'spring') {
+      tone(380);
+      tone(type === 'spring' ? 980 : 640, 0.06, 0.12);
+      burst(type === 'spring' ? 32 : 7);
+    }
+    if (type === 'feather') {
+      tone(1046);
+      tone(1568, 0.08);
+      burst(25);
+    }
     if (type === 'dash') {
       tone(170);
       tone(340, 0.05);
@@ -288,24 +402,36 @@ function start(T) {
       capture();
     }
   }
+  function tiltFloor(o, x, z, onRamp) {
+    const dx = onRamp ? ground(salon, x + 0.5, z) - ground(salon, x - 0.5, z) : 0;
+    const dz = onRamp ? ground(salon, x, z + 0.5) - ground(salon, x, z - 0.5) : 0;
+    floorNormal.set(-dx, 1, -dz).normalize();
+    o.quaternion.setFromUnitVectors(planeNormal, floorNormal);
+  }
+  const floorNormal = new T.Vector3(),
+    planeNormal = new T.Vector3(0, 0, 1);
   function actors(dt) {
     const p = r.player,
       m = r.mama,
       posing = mode === 'title' || mode === 'end';
-    const dress = posing ? r.worn || r.photos.at(-1) || salon.dresses[0] : r.worn;
+    const dress = posing ? r.worn || r.photos.at(-1) || r.dresses[0] : r.worn;
     const running = posing ? 0 : Math.min(1, Math.abs(p.speed) / 7);
-    wardrobe.forEach((g, i) => (g.visible = dress === salon.dresses[i]));
+    wardrobe.forEach((g, i) => (g.visible = dress === r.dresses[i]));
     mi.dress.visible = !dress;
-    const gown = wardrobe[salon.dresses.indexOf(dress)];
+    const gown = wardrobe[r.dresses.indexOf(dress)];
     room.veil.visible = !!dress;
     room.veil.rotation.x = -0.055 + running * (-0.24 + 0.09 * Math.sin(step - 0.5));
     room.veil.rotation.z = running * 0.08 * Math.sin(step - 0.4);
     mi.armL.sleeve.material = mi.armR.sleeve.material = gown?.userData.satin || room.sleeves;
     const x = posing ? 0 : p.x,
-      z = posing ? 18 : p.z;
-    mi.root.position.set(x, 0.04, z);
+      z = posing ? salon.start.z : p.z;
+    const y = posing ? salon.start.y : p.y,
+      airborne = !posing && !p.grounded;
+    mi.root.position.set(x, y + 0.04, z);
     mi.root.rotation.y = posing ? 0.45 + 0.16 * Math.sin(time) : Math.PI - p.yaw;
-    miShadow.position.set(x, 0.057, z);
+    miShadow.position.set(x, (posing ? y : p.floor) + 0.082, z);
+    miShadow.scale.setScalar(airborne ? 0.73 : 1);
+    tiltFloor(miShadow, x, z, posing || Math.abs(p.floor - ground(salon, x, z)) < 0.1);
     step += dt * p.speed * 1.95;
     const stride = Math.sin(step) * running;
     mi.legL.rotation.x = stride * 0.93;
@@ -314,19 +440,35 @@ function start(T) {
     mi.armR.rotation.x = stride * 0.91;
     mi.armR.rotation.z = posing ? 1.9 + 0.3 * Math.sin(time * 5) : 0.75;
     mi.armL.rotation.z = -0.75;
+    if (airborne) {
+      mi.legL.rotation.x = -0.96;
+      mi.legR.rotation.x = 0.64;
+      mi.armL.rotation.z = -2.24;
+      mi.armR.rotation.z = 2.24;
+    }
     mi.spin.position.y = 0.8 + Math.abs(stride) * 0.115 + 0.018 * Math.sin(time * 4);
     mi.spin.rotation.set(running * 0.19, 0, -input.turn * running * 0.16);
     mi.root.scale.y = !posing && r.sneak ? 0.72 : 1;
     mi.bun.rotation.z = 0.16 * Math.sin(step - 0.4) * running;
     const glance = r.chase && !r.hidden ? Math.pow(Math.max(0, Math.cos(time * 2.7)), 3) : 0;
-    mi.head.rotation.y = posing ? -0.29 + 0.06 * Math.sin(time) : 0.14 * Math.sin(step * 0.5) * running + glance * 1.25;
+    mi.head.rotation.y = posing ? -0.34 + 0.09 * Math.sin(time) : 0.14 * Math.sin(step * 0.5) * running + glance * 1.25;
     mi.head.rotation.z = posing ? -0.12 + 0.05 * Math.sin(time * 1.3) : 0.08 * stride;
-    mi.expression(posing || !!r.dash, time % 3.4 > 3.28);
+    if (mode === 'title') {
+      const beat = time % 7;
+      const mood = beat < 1.9 ? 'smile' : beat < 2.26 ? 'wink' : beat < 3.7 ? 'grin' : beat < 5.3 ? 'curious' : 'smile';
+      mi.expression(mood, dt, beat > 3.7 && beat < 5.3 ? -0.6 : 0.45);
+    } else if (mode === 'end') {
+      mi.expression(r.result === 'won' ? 'grin' : 'cheeky', dt, 0.38);
+    } else {
+      const mood = r.dash || r.birds || airborne ? 'grin' : r.sneak ? 'cheeky' : r.chase ? 'oh' : 'smile';
+      mi.expression(mood, dt, r.chase ? 0.8 : input.turn * 0.6);
+    }
     if (gown) gown.rotation.z = 0.064 * Math.sin(step - 0.35) * running;
     mi.dress.rotation.z = 0.07 * Math.sin(step - 0.5) * running;
-    mama.g.position.set(m.x, 0.04, m.z);
+    mama.g.position.set(m.x, m.y + 0.04, m.z);
     mama.g.rotation.y = Math.PI - m.yaw;
-    mamaShadow.position.set(m.x, 0.057, m.z);
+    mamaShadow.position.set(m.x, m.y + 0.08, m.z);
+    tiltFloor(mamaShadow, m.x, m.z, true);
     mamaStep += dt * (m.speed || 0) * 1.9;
     const s = Math.sin(mamaStep);
     mama.legL.rotation.x = s * 0.65;
@@ -335,15 +477,31 @@ function start(T) {
     mama.armR.rotation.x = -1.38;
     mama.plate.rotation.x = 1.38;
     mama.body.position.y = 0.09 * Math.abs(s);
-    mama.head.rotation.y = 0.18 * Math.sin(time * 3);
+    const tracking = r.chase ? clamp(angle(bearing(m, p) - m.yaw), -0.6, 0.6) : 0.18 * Math.sin(time * 3);
+    mama.head.rotation.y = tracking;
+    mama.head.rotation.z = 0.065 * Math.sin(time * (r.chase ? 7 : 2));
+    mama.blink(time, tracking, !!r.distraction);
+    friendModels[1].up.rotation.x = 0.06 * Math.cos(time * 4);
     friendModels.forEach((f, i) => {
       f.g.rotation.y = bearing(p, salon.friends[i]) * -1;
-      f.head.rotation.z = Math.sin(time * 3) * 0.1;
+      f.head.rotation.z = Math.sin(time * (i ? 5 : 3)) * 0.1;
+      f.blink(time + i * 1.6, Math.sin(time * 1.5), r.help[i] > 15);
     });
-    friendModels[0].arm.rotation.z = Math.sin(time * 6) * 0.6;
+    friendModels[0].arm.rotation.z = -0.25 + Math.sin(time * 6) * 0.32;
     birds(time, r);
     stands.forEach(({ dress }, i) => (dress.rotation.y = time * 0.8 + i));
-    mirrors.forEach((o) => (o.visible = !!r.worn));
+    mirrors.forEach((o, i) => (o.visible = !!r.worn && (!r.worn.mirror || r.worn.mirror === salon.mirrors[i])));
+    if (room.orrery) room.orrery.rotation.y = time * 0.26;
+    room.feathers.forEach((o, i) => {
+      const pad = salon.pads[i];
+      o.visible = !r.feathers.includes(pad);
+      o.rotation.y = time * 2;
+      o.position.y = pad.y + 5.25 + 0.32 * Math.sin(time * 3 + i);
+    });
+    room.lights.forEach((o, i) => {
+      const a = r.spots[i];
+      o.position.set(a.x, a.y, a.z);
+    });
   }
   function view(dt) {
     const p = r.player;
@@ -352,8 +510,8 @@ function start(T) {
     camera.clearViewOffset();
     if (posing) {
       camera.fov = portrait ? 56 : 32;
-      camera.position.set(2.26, 1.61, portrait ? 22.95 : 22.08);
-      camera.lookAt(0, 1, 18);
+      camera.position.set(2.26, salon.start.y + 1.61, salon.start.z + (portrait ? 4.95 : 4.08));
+      camera.lookAt(0, salon.start.y + 1, salon.start.z);
       camera.setViewOffset(
         innerWidth,
         innerHeight,
@@ -368,21 +526,32 @@ function start(T) {
       const speed = reduce ? 0 : Math.abs(p.speed);
       camera.fov += ((portrait ? 70 : 60) + Math.min(18, speed * 1.05) - camera.fov) * (1 - Math.exp(-7 * dt));
       let back = portrait ? 4.65 : 4.55;
-      if (kx) back = Math.min(back, (Math.sign(kx) * 19.65 - p.x) / kx);
-      if (kz) back = Math.min(back, (Math.sign(kz) * 23.65 - p.z) / kz);
+      if (kx) back = Math.min(back, (Math.sign(kx) * (salon.w - 0.35) - p.x) / kx);
+      if (kz) back = Math.min(back, (Math.sign(kz) * (salon.d - 0.35) - p.z) / kz);
       const high = back < 3.8 ? 3.8 - back : 0;
-      camera.position.set(p.x + kx * back, 3.05 + high * 0.56, p.z + kz * back);
-      camera.lookAt(p.x - kx * (2.45 - high * 0.45), 1.23, p.z - kz * (2.45 - high * 0.45));
+      const x = p.x + kx * back,
+        z = p.z + kz * back;
+      const base = ground(salon, p.x, p.z);
+      const focus = base + (p.y - base) * 0.67;
+      camera.position.set(x, Math.max(focus + 3.16 + high * 0.6, ground(salon, x, z) + 2.25), z);
+      const ahead = ground(salon, p.x - kx * 5, p.z - kz * 5) - base;
+      camera.lookAt(p.x - kx * (2.45 - high * 0.45), focus + 1.23 + 0.14 * ahead, p.z - kz * (2.45 - high * 0.45));
       if (!reduce) camera.rotateZ(-input.turn * Math.min(speed, 10) * 0.004);
     }
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     props.forEach(({ g, box }) => {
-      const close = distance(camera.position, box) < 1.9;
-      g.visible = !close && !intersects(camera.position, mi.root.position, box, 0.12);
+      const d = distance(camera.position, box);
+      const structure = box.h > 5;
+      const occluded = !structure && salon.walls.some((b) => b.partition && intersects(camera.position, box, b, -0.2));
+      g.visible =
+        !occluded &&
+        (structure || d < (mobile ? 41 : 56)) &&
+        d > 1.8 &&
+        !intersects(camera.position, mi.root.position, box, 0.12);
     });
     stands.forEach(({ g }, i) => {
-      if (r.photos.includes(salon.dresses[i]) || r.worn === salon.dresses[i]) g.visible = false;
+      if (r.photos.includes(r.dresses[i]) || r.worn === r.dresses[i]) g.visible = false;
     });
     const behind = Math.abs(angle(bearing(p, r.mama) - p.yaw)) > 2.65;
     mama.g.visible = distance(camera.position, r.mama) > 1.65 && !(behind && distance(p, r.mama) < 5);
@@ -390,19 +559,28 @@ function start(T) {
   }
 
   // Photograph the dressed character from the front with a dedicated square camera.
+  const photoPoses = [
+    { mood: 'grin', yaw: -0.52, tilt: -0.08, gaze: 0.48 },
+    { mood: 'wink', yaw: 0.05, tilt: 0.17, gaze: -0.42 },
+    { mood: 'laugh', yaw: -0.28, tilt: -0.16, gaze: 0 },
+    { mood: 'smile', yaw: -0.46, tilt: 0.08, gaze: 0.4 },
+    { mood: 'curious', yaw: -0.13, tilt: -0.16, gaze: -0.8 },
+    { mood: 'cheeky', yaw: -0.53, tilt: 0.09, gaze: 0.84 },
+  ];
   function capture() {
     actors(0);
     const portrait = new T.PerspectiveCamera(35, 1, 0.1, 80);
     const p = r.player;
-    portrait.position.set(p.x, 1.39, p.z + 3.86);
-    portrait.lookAt(p.x, 1.02, p.z);
+    portrait.position.set(p.x, p.y + 1.39, p.z + 3.86);
+    portrait.lookAt(p.x, p.y + 1.02, p.z);
     const hidden = [...props.map((a) => a.g), mama.g].filter((o) => o.visible);
     hidden.forEach((o) => (o.visible = false));
+    const pose = photoPoses[r.dresses.indexOf(r.worn)];
     mi.root.rotation.y = 0.2;
-    mi.head.rotation.y = -0.52;
+    mi.head.rotation.set(0, pose.yaw, pose.tilt);
     mi.root.scale.y = 1;
     mi.armR.rotation.z = 2.1;
-    mi.expression(true);
+    mi.expression(pose.mood, undefined, pose.gaze);
     const size = new T.Vector2();
     renderer.getSize(size);
     const side = Math.min(size.x, size.y);
@@ -432,17 +610,46 @@ function start(T) {
     $('hud').append(tag);
     markers.push({ at, label, color, height, tag, active });
   }
-  salon.dresses.forEach((d) => marker(d, d.name, '#b82053', 3.3, () => !r.worn && !r.photos.includes(d)));
-  salon.mirrors.forEach((m) => marker(m, 'Lustro', '#116e9e', 4.6, () => r.worn));
-  salon.booths.forEach((b) => marker(b, 'Kryjówka', '#146657', 4.3, () => true));
-  salon.friends.forEach((f, i) => marker(f, i ? 'Włóczykij' : 'Migotka', '#824b97', 3.6, () => !r.help[i]));
+  let goal,
+    guide,
+    guideTime = 0;
+  function prepareMarkers() {
+    markers.forEach((m) => m.tag.remove());
+    markers.length = 0;
+    goal = guide = null;
+    r.dresses.forEach((d) => marker(d, d.name, '#b82053', 3.3, () => !r.worn && !r.photos.includes(d)));
+    salon.mirrors.forEach((m) =>
+      marker(
+        m,
+        r.level.index ? m.name : 'Lustro',
+        '#116e9e',
+        4.6,
+        () => r.worn && (!r.worn.mirror || r.worn.mirror === m)
+      )
+    );
+    salon.booths.forEach((b) => marker(b, 'Kryjówka', '#146657', 4.3, () => true));
+    salon.friends.forEach((f, i) => marker(f, i ? 'Włóczykij' : 'Migotka', '#824b97', 3.6, () => !r.help[i]));
+  }
   const v = new T.Vector3();
   function hud() {
     const p = r.player;
-    const goal = targets(r).reduce((a, b) => (distance(a, p) < distance(b, p) ? a : b));
-    const dir = angle(bearing(p, goal) - p.yaw);
+    const options = targets(r);
+    if (!options.includes(goal) || r.elapsed >= guideTime || distance(p, guide) < 1.2) {
+      // Keep a stable destination as the player detours through an arch.
+      const nearest = options.reduce((a, b) => (distance(a, p) < distance(b, p) ? a : b));
+      if (!options.includes(goal) || distance(p, nearest) + 5 < distance(p, goal)) goal = nearest;
+      guide = waypoint(salon, p, goal);
+      guideTime = r.elapsed + 0.14;
+    }
+    const dir = angle(bearing(p, guide) - p.yaw);
     $('arrow').style.transform = 'rotate(' + dir + 'rad)';
-    $('goal').textContent = (r.worn ? 'Do lustra' : goal.name) + ' · ' + Math.ceil(distance(p, goal)) + ' m';
+    const jump = goal.rise && p.y < goal.y - 0.2 && distance(p, goal) < 9;
+    $('goal').textContent =
+      (jump ? 'Skocz!' : r.worn && !salon.index ? 'Do lustra' : goal.name) +
+      ' · ' +
+      Math.ceil(distance(p, goal)) +
+      ' m';
+    $('progress').textContent = selected + 1 + '/4 · ' + salon.name + ' · ' + r.feathers.length + '/3 ★';
     $('hearts').textContent = '♥'.repeat(r.hearts);
     $('score').textContent = r.score + ' pkt';
     $('count').textContent = r.photos.length + '/6';
@@ -464,16 +671,18 @@ function start(T) {
               : 'Mama krąży';
     $('hint').textContent =
       (r.chain ? 'Seria ×' + r.combo + ' · ' + Math.ceil(r.chain) + ' s    |    ' : '') +
-      'WASD · ruch    Shift · cicho    Spacja · ' +
+      'WASD · ruch    Shift · cicho    Spacja · skok    E · ' +
       (r.cooldown ? r.cooldown.toFixed(1) + ' s' : 'zryw');
     $('dash').querySelector('small').textContent = r.cooldown ? r.cooldown.toFixed(1) + ' s' : 'Zryw';
     $('dash').style.opacity = r.cooldown ? 0.55 : 1;
     $('sneak').classList.toggle('active', !!r.sneak);
     $('polaroid').hidden = !r.pose;
     $('toast').hidden = r.pose || toast <= 0;
-    if (!toast && !r.secret && distance(p, salon.friends[0]) < 7) {
+    $('toast').classList.remove('whisper');
+    if (toast <= 0 && !r.pose && !r.secret && distance(p, salon.friends[0]) < 7) {
       $('toast').hidden = false;
-      $('toast').textContent = 'Migotka szepcze: „Ciii… na paluszkach, bo spłoszysz!”';
+      $('toast').classList.add('whisper');
+      $('toast').textContent = 'Migotka szepcze „Ciii… bo spłoszysz!”';
     }
     $('speed').style.opacity = reduce ? 0 : clamp((Math.abs(p.speed) - 6) * 0.05, 0, 0.7);
     $('flash').style.opacity = reduce ? 0 : flash;
@@ -481,11 +690,11 @@ function start(T) {
     radar.save();
     radar.translate(150, 150);
     radar.rotate(-p.yaw);
-    const scale = 5;
+    const scale = 3.6;
     radar.translate(-scale * p.x, -scale * p.z);
     radar.scale(scale, scale);
     radar.fillStyle = '#885c50';
-    radar.fillRect(-20, -24, 40, 48);
+    radar.fillRect(-salon.w, -salon.d, 2 * salon.w, 2 * salon.d);
     radar.fillStyle = '#41242c';
     for (const b of salon.walls) radar.fillRect(b.x - b.w, b.z - b.h, b.w * 2, b.h * 2);
     function dot(at, color, size) {
@@ -494,16 +703,27 @@ function start(T) {
       radar.arc(at.x, at.z, size, 0, Math.PI * 2);
       radar.fill();
     }
+    for (const a of r.spots) dot(a, '#ff815e80', 3.1);
+    for (const a of salon.pads) if (!r.feathers.includes(a)) dot(a, '#ffac29', 1.25);
+    radar.beginPath();
+    radar.moveTo(p.x, p.z);
+    radar.lineTo(guide.x, guide.z);
+    radar.strokeStyle = '#fff189';
+    radar.lineWidth = 0.47;
+    radar.stroke();
     for (const m of markers) {
       const on = m.active(),
         d = distance(p, m.at);
       if (on) dot(m.at, m.at === goal ? '#fff690' : m.color, m.at === goal ? 1.85 : 1.13);
-      v.set(m.at.x, m.height, m.at.z).project(camera);
+      v.set(m.at.x, m.at.y + m.height, m.at.z).project(camera);
       m.tag.hidden =
         !on ||
         v.z > 1 ||
         v.z < 0 ||
-        d > 22 ||
+        d > 30 ||
+        (((1 - v.x) * innerWidth) / 2 < (innerWidth <= 800 ? 134 : 224) &&
+          ((1 - v.y) * innerHeight) / 2 < (innerWidth <= 800 ? 181 : 274)) ||
+        salon.walls.some((b) => b.partition && intersects(p, m.at, b)) ||
         d < 2 ||
         Math.abs(v.x) > 0.93 ||
         v.y > Math.min(0.66, 1 - 310 / innerHeight) ||
@@ -557,6 +777,7 @@ function start(T) {
   let previous = performance.now(),
     lastHUD = 0;
   resize();
+  loadStage(selected);
   menu('title');
   $('loading').hidden = true;
   function frame(now) {
@@ -600,6 +821,9 @@ function start(T) {
       },
       renderer,
       scene,
+      get level() {
+        return salon;
+      },
       play,
     };
   }
