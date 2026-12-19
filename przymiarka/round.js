@@ -1,25 +1,11 @@
 // Coordinates are in metres. Heading 0 faces the far end of the hall (-Z).
 const designs = [
-  { name: 'Różana', color: 0xffe3dc, trim: 0xe83965, width: 0.66, perk: 'Szybszy bieg', speed: 1.28 },
-  { name: 'Śnieżynka', color: 0xf3ffff, trim: 0x49badb, width: 0.6, perk: 'Cichy bieg', quiet: true },
-  { name: 'Słoneczna', color: 0xfff2c1, trim: 0xf59a1c, width: 0.83, perk: 'Punkty ×2', bonus: 2 },
-  {
-    name: 'Lawendowa',
-    color: 0xe7d6ff,
-    trim: 0x9056da,
-    width: 0.78,
-    perk: 'Częstszy zryw',
-    cooldown: 1.1,
-  },
-  {
-    name: 'Perłowa',
-    color: 0xfff9ef,
-    trim: 0xd3a143,
-    width: 0.9,
-    perk: 'Raz ochroni przed Mamą',
-    shield: true,
-  },
-  { name: 'Makowa', color: 0xffb3a5, trim: 0xd61228, width: 0.55, perk: 'Dłuższy zryw', dash: 0.48 },
+  { name: 'Różana', cut: 'rose', width: 0.66, perk: 'Szybszy bieg', speed: 1.28 },
+  { name: 'Śnieżynka', cut: 'ruffles', width: 0.6, perk: 'Cichy bieg', quiet: true },
+  { name: 'Słoneczna', cut: 'sunburst', width: 0.83, perk: 'Punkty ×2', bonus: 2 },
+  { name: 'Lawendowa', cut: 'petals', width: 0.78, perk: 'Częstszy zryw', cooldown: 1.1 },
+  { name: 'Perłowa', cut: 'pearls', width: 0.9, perk: 'Raz ochroni przed Mamą', shield: true },
+  { name: 'Makowa', cut: 'trumpet', width: 0.55, perk: 'Dłuższy zryw', dash: 0.48 },
 ];
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const bearing = (a, b) => Math.atan2(b.x - a.x, a.z - b.z);
@@ -95,7 +81,12 @@ const chapters = [
     paper: '#ffd0ab',
     trim: 0xbb2245,
     fog: 0xffdcbe,
-    tip: 'Wskocz w suknię i leć do dowolnego lustra.',
+    tip: 'Zrób zdjęcie w każdej z sześciu białych sukien.',
+    guide: [
+      'Podbiegnij do sukni, potem do dowolnego lustra. Uwaga, błysk przyciąga Mamę!',
+      'Mama widzi Cię i słyszy kroki. Idź na palcach albo schowaj się w kabinie.',
+      'Wskocz na podest po suknię. Gwiazda wybije Cię po piórko warte 5 sekund.',
+    ],
   },
   {
     name: 'Oranżeria',
@@ -112,14 +103,13 @@ const chapters = [
     wing: 0,
     trim: 0x16877d,
     fog: 0xc2eadb,
-    tip: 'Mama już tu jest. Dobrze, że zna tylko długą drogę!',
+    tip: 'Sześć sukien, sześć zdjęć. Wciąż pasuje każde lustro.',
     guide: [
-      'Zrób zdjęcia w sześciu sukniach. Wybierz dowolne lustro.',
-      'Użyj zrywu pod kwiatową bramą. Wyskoczysz z drugiej w tym samym kolorze.',
-      'Wskocz na gwiazdę, żeby przelecieć nad żywopłotem. W kabinie zgubisz Mamę.',
+      'Pod kwiatową bramą naciśnij {dash}. Wyskoczysz z drugiej w tym samym kolorze.',
+      'Mama nie zna skrótu. Jeśli znów Cię dogania, Migotka i Włóczykij mogą ją zagadać.',
+      'Żywopłot za wysoki? Wbiegnij na gwiazdę. Na palcach ominiesz wyskok.',
     ],
     names: ['Piwonia', 'Konwalia', 'Mimoza', 'Irys', 'Magnolia', 'Fuksja'],
-    colors: [0xffabc8, 0xafffe7, 0xffd15e, 0xb6abff, 0xffffda, 0xfa6da7],
   },
   {
     name: 'Teatr pod różą',
@@ -138,9 +128,13 @@ const chapters = [
     paper: '#c889ac',
     trim: 0x95163a,
     fog: 0xe49eac,
-    tip: 'Teraz każda suknia ma własne lustro. Szukaj złotej ramy i unikaj reflektorów.',
-    names: ['Primadonna', 'Tiulowa', 'Złocista', 'Aksamitna', 'Satynowa', 'Karminowa'],
-    colors: [0xff6d8d, 0x8feaff, 0xffb538, 0xa97bdf, 0xf6d9cd, 0xde4052],
+    tip: 'Każda suknia ma teraz swoje lustro. Szukaj złotej ramy.',
+    guide: [
+      'W cieniu Mama nadal Cię widzi i słyszy. Możesz schować się za parawanem.',
+      'Wbiegniesz w światło? Mama ruszy za Tobą nawet z drugiego końca sali.',
+      'Przytrzymaj {sneak} i przejdź przez światło na palcach. Reflektor Cię nie zdradzi.',
+    ],
+    names: ['Primadonna', 'Tiulowa', 'Owacja', 'Aksamitna', 'Satynowa', 'Aria'],
   },
   {
     name: 'Obserwatorium',
@@ -159,9 +153,13 @@ const chapters = [
     paper: '#56699a',
     trim: 0x433988,
     fog: 0x6373ae,
-    tip: 'Wskocz na podest po suknię. Strzałka zaprowadzi Cię do jej lustra.',
+    tip: 'Tym razem wszystkie suknie są na podestach.',
+    guide: [
+      'Weź rozbieg i skocz tuż przed podestem. Samo podejście nie wystarczy.',
+      'Po każdej przymiarce idź za strzałką do lustra ze złotą ramą.',
+      'Mama nadal widzi Cię w cieniu. W świetle przytrzymaj {sneak}, żeby uniknąć alarmu.',
+    ],
     names: ['Jutrzenka', 'Kometa', 'Słoneczny pył', 'Mgławica', 'Księżycowa', 'Zorza'],
-    colors: [0xffa5aa, 0x6bbaff, 0xffdd85, 0xab8bff, 0xc0e2ff, 0x69ffd5],
   },
   ...adventures,
 ];
@@ -362,7 +360,7 @@ function newRound(level = makeLevel(0), random = Math.random) {
       ...design,
       ...slot,
       name: level.names?.[i] || design.name,
-      color: level.colors?.[i] || design.color,
+      color: 0xffffff,
       mirror: level.index >= 2 ? possible[Math.floor(random() * possible.length)] : null,
     };
   });
@@ -400,6 +398,7 @@ function newRound(level = makeLevel(0), random = Math.random) {
     feathers: [],
     spots: level.spots.map((p) => ({ ...p })),
     sneak: false,
+    inSpotlight: false,
     hidden: false,
     booth: null,
     wrongMirror: null,
@@ -430,14 +429,15 @@ function updateMama(r, dt, emit) {
   const { mama: m, player: p, level } = r,
     d = distance(m, p),
     route = level.route;
-  const lit = !r.sneak && r.spots.some((a) => distance(p, a) < 3.1);
+  r.inSpotlight = r.spots.some((a) => distance(p, a) < 3.1);
+  const lit = r.inSpotlight && !r.sneak;
   const seen =
     !level.solids.some((b) => !b.low && intersects(m, p, b)) &&
     (d < 2.5 || (d < (r.sneak ? 6 : 19) && Math.abs(angle(bearing(m, p) - m.yaw)) < 0.94));
   const heard = !r.sneak && Math.abs(p.speed) > 2 && d < (r.dash ? 16 : r.worn?.quiet ? 2 : 8);
   if (!r.distraction && !r.safe && !r.hidden && (seen || heard || lit)) {
     if (!r.chase) {
-      emit('alarm', lit ? 'Mama widzi Cię w świetle!' : 'Mi! Chodź na naleśniki!');
+      emit('alarm', lit ? 'Reflektor Cię zdradził!' : 'Mi! Chodź na naleśniki!');
       r.pathTime = 0;
     }
     r.chase = lit ? 5 : 3.6;

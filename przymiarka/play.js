@@ -120,6 +120,7 @@ function start(T) {
           if (o.material) {
             resources.add(o.material);
             if (o.material.map) resources.add(o.material.map);
+            if (o.material.matcap) resources.add(o.material.matcap);
           }
           if (o.isInstancedMesh) resources.add(o);
         });
@@ -161,8 +162,6 @@ function start(T) {
     $('chapters').append(button);
     return button;
   });
-  const guideLines = Array.from($('guide').querySelectorAll('p'));
-  const originalGuide = guideLines.map((p) => p.lastChild.textContent);
   const desktopKeys = document.querySelector('.keys.desktop'),
     touchKeys = document.querySelector('.keys.touch');
   const normalKeys = [desktopKeys.innerHTML, touchKeys.innerHTML, $('sneak').innerHTML];
@@ -170,7 +169,16 @@ function start(T) {
     $('hud').classList.toggle('outdoor', !!salon.mode);
     const flight = salon.mode === 'flight',
       spray = salon.mode === 'spray';
-    guideLines.forEach((p, i) => (p.lastChild.textContent = (salon.guide || originalGuide)[i]));
+    const buttons = mobile
+      ? { sneak: '„Cicho”', dash: '„Zryw”', spray: '„Woda”', lift: '„Wzlot”', jump: '„Skok”' }
+      : { sneak: 'Shift', dash: 'E', spray: 'Shift', lift: 'spację', jump: 'spację' };
+    $('guide').replaceChildren(
+      ...salon.guide.map((line) => {
+        const step = document.createElement('li');
+        step.textContent = line.replace(/\{(\w+)\}/g, (_, key) => buttons[key]);
+        return step;
+      })
+    );
     desktopKeys.innerHTML = salon.mode
       ? (salon.hint + '    E · zryw    P · pauza').replaceAll('    ', '  |  ')
       : normalKeys[0];
@@ -280,11 +288,15 @@ function start(T) {
         : '';
   }
   function play(retry = false) {
+    if (!retry && mode === 'end' && r.result === 'won' && selected < chapters.length - 1) {
+      loadStage(selected + 1);
+      menu('title');
+      return;
+    }
     if (!audio && window.AudioContext) audio = new AudioContext();
     audio?.resume();
     if (mode !== 'pause' || retry) {
-      if (mode !== 'title')
-        loadStage(!retry && r.result === 'won' && selected < chapters.length - 1 ? selected + 1 : selected);
+      if (mode !== 'title') loadStage(selected);
       camera.fov = 65;
     }
     menu('run');
@@ -402,7 +414,7 @@ function start(T) {
     petals.instanceColor.needsUpdate = true;
   }
   function particles(dt) {
-    if (r.dash) burst(2);
+    if (mode === 'run' && r.dash) burst(2);
     bits.forEach((v, i) => {
       v.life -= dt;
       if (v.life > 0) {
@@ -498,7 +510,7 @@ function start(T) {
       room.veil.visible = !!dress;
       room.veil.rotation.x = -0.055 + running * (-0.24 + 0.09 * Math.sin(step - 0.5));
       room.veil.rotation.z = running * 0.08 * Math.sin(step - 0.4);
-      mi.armL.sleeve.material = mi.armR.sleeve.material = gown?.userData.satin || room.sleeves;
+      mi.armL.sleeve.material = mi.armR.sleeve.material = gown ? room.silk : room.sleeves;
     }
     const x = posing ? 0 : p.x,
       z = posing ? salon.start.z : p.z;
@@ -790,9 +802,13 @@ function start(T) {
         : r.distraction
           ? 'Mama zajęta · ' + Math.ceil(r.distraction) + ' s'
           : danger
-            ? 'Mama goni · ' + Math.round(distance(p, r.mama)) + ' m'
+            ? r.inSpotlight && !r.sneak
+              ? 'Alarm! Mama goni'
+              : 'Mama goni · ' + Math.round(distance(p, r.mama)) + ' m'
             : r.sneak
-              ? 'Po cichu'
+              ? r.inSpotlight
+                ? 'Bez alarmu'
+                : 'Po cichu'
               : 'Mama krąży';
     $('hint').textContent =
       (r.chain ? 'Seria ×' + r.combo + ' · ' + Math.ceil(r.chain) + ' s    |    ' : '') +

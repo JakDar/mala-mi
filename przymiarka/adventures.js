@@ -9,11 +9,11 @@ const adventures = [
     tank: 10,
     fog: 0x9389cc,
     total: waveSizes.reduce((a, b) => a + b),
-    tip: 'Hatifnaty idą na piknik. Kto wziął pistolet na wodę?',
+    tip: 'Przetrwaj cztery fale. Zmocz wszystkie Hatifnaty!',
     guide: [
-      'Przytrzymaj spust. Mi sama celuje w najbliższego Hatifnata.',
-      'Pusty zbiornik? Uciekaj, za chwilę znów będzie pełny.',
-      'Przeskakuj nad Hatifnatami. Przetrwaj cztery fale!',
+      'Przytrzymaj {spray}. Mi sama celuje w najbliższego. Poznasz go po złotym kółku.',
+      'Odskocz, zanim Cię dotkną. W bok biegniesz bez obracania kamery.',
+      'Po dziesięciu strzałach zbiornik sam się napełni. W tym czasie uciekaj!',
     ],
     hint: 'WASD · bieg    Shift · woda    Spacja · skok',
     touch: 'Drążek · bieg   Przytrzymaj „Woda”   ↑ · skok   » · zryw',
@@ -30,9 +30,9 @@ const adventures = [
     total: 24,
     tip: 'Wiatr porwał welon! Przeleć przez 18 z 24 wianków.',
     guide: [
-      'Bańka leci sama. Skręcaj w lewo i w prawo.',
-      'Przytrzymaj strzałkę w górę lub spację, żeby się wznieść. Puść, żeby opaść.',
-      'Hamuj przed ostrym zakrętem. Na prostej daj się ponieść!',
+      'Bańka leci sama. Skręcaj na boki i celuj w środek świecącego wianka.',
+      'Przytrzymaj {lift}, żeby się wznieść. Puść, żeby opaść.',
+      'Zwolnij przed zakrętem. Możesz ominąć najwyżej sześć wianków.',
     ],
     hint: 'A/D · skręt    W/S · gaz i hamulec    Spacja · wzlot',
     touch: 'Drążek · skręt i tempo    Przytrzymaj ↑ · wzlot    » · zryw',
@@ -48,9 +48,9 @@ const adventures = [
     total: 24,
     tip: 'Ostatni prom już odpłynął. Do latarni trzeba doskakać!',
     guide: [
-      'Weź rozbieg i skacz z tratwy na tratwę. W locie też możesz skręcać.',
-      'Wpadłaś do wody? Wracasz do ostatniej czerwonej chorągiewki.',
-      'Przytrzymaj skok, żeby odbijać się od razu po lądowaniu.',
+      'Biegnij i przytrzymaj {jump}. Mi odbije się przy każdym lądowaniu.',
+      'Celuj w jasny okrąg. Lilie się ruszają, więc poprawiaj kierunek w locie.',
+      'Kąpiel kosztuje jedno serce. Wracasz do ostatniej czerwonej chorągiewki.',
     ],
     hint: 'WASD · bieg    Spacja · skok',
     touch: 'Drążek · bieg   ↑ · skok   » · zryw',
@@ -119,7 +119,7 @@ function newAdventure(level, random) {
     Object.assign(r, { enemies: [], shots: [], water: level.tank, reload: 0, fire: 0, wave: 0, break: 0, random });
     spawnWave(r);
   } else if (flight) r.gate = 0;
-  else Object.assign(r, { rafts: level.rafts.map((a) => ({ ...a })), standing: 0, checkpoint: 0 });
+  else Object.assign(r, { rafts: level.rafts.map((a) => ({ ...a })), standing: 0, lastRaft: 0, checkpoint: 0 });
   return r;
 }
 
@@ -257,20 +257,20 @@ function fly(r, input, dt, emit) {
 }
 
 function nextRaft(r) {
-  return r.landing || r.rafts[clamp(Math.round(-r.player.z / 8) + 1, 1, r.level.total)];
+  return r.rafts[Math.min(r.lastRaft + 1, r.level.total)];
 }
 
 function moveOutdoor(r, input, dt, emit) {
   const p = r.player;
   const river = r.level.mode === 'river';
   if (river) {
-    if (r.safe > 1.2) return;
     r.rafts.forEach((a, i) => {
       if (!a.moving) return;
       const prev = a.x;
       a.x = a.base + Math.sin(r.elapsed * 1.55 + i) * 1.8;
       if (r.standing === i) p.x += a.x - prev;
     });
+    if (r.safe > 1.2) return;
   }
   if (input.jump || (river && input.lift)) r.jumpBuffer = 0.16;
   if (p.grounded) r.coyote = 0.12;
@@ -322,7 +322,7 @@ function moveOutdoor(r, input, dt, emit) {
       r.landing = null;
       p.y = a.y;
       p.vy = 0;
-      r.standing = i;
+      r.standing = r.lastRaft = i;
       if (i > r.progress) {
         r.score += 100 * (i - r.progress);
         r.progress = i;
@@ -339,7 +339,7 @@ function moveOutdoor(r, input, dt, emit) {
     hurt(r, emit, 'Plusk! −1 ♥');
     const a = r.rafts[r.checkpoint];
     Object.assign(p, { x: a.x, y: a.y, z: a.z, vy: 0, floor: a.y, grounded: true, speed: 0 });
-    r.standing = r.checkpoint;
+    r.standing = r.lastRaft = r.checkpoint;
     r.landing = null;
     r.dash = r.jumpBuffer = 0;
   }

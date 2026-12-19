@@ -626,118 +626,8 @@ function buildSalon(T, scene, round) {
     rose,
     green,
   });
-  // Scalloped lace is drawn into a single map for every skirt and the veil.
-  const lace = texture(512, 256, (g, w, h) => {
-    g.fillStyle = '#fffcf2';
-    g.fillRect(0, 0, w, h);
-    g.strokeStyle = '#d09277';
-    g.lineWidth = 2;
-    for (let i = 0; i < 16; i++) {
-      const x = 16 + i * 32;
-      g.beginPath();
-      g.arc(x, 215, 16, 0, Math.PI);
-      g.stroke();
-      g.beginPath();
-      g.arc(x, 218, 4, 0, tau);
-      g.stroke();
-      g.beginPath();
-      g.arc(x, 240, 16, 0, Math.PI);
-      g.stroke();
-    }
-    if (index) {
-      g.fillStyle = ['', '#39846a', '#bb393f', '#5350a0'][index];
-      for (let j = 0; j < 16; j++) {
-        g.save();
-        g.translate(j * 32 + 16, 184 + (j % 2) * 10);
-        if (index === 1) {
-          for (const s of [-1, 1]) {
-            g.beginPath();
-            g.ellipse(s * 4, -2, 3.8, 9, s * 0.6, 0, tau);
-            g.fill();
-          }
-        } else if (index === 2) {
-          g.rotate(Math.PI / 4);
-          g.fillRect(-6, -6, 12, 12);
-        } else {
-          g.beginPath();
-          for (let k = 0; k < 8; k++) {
-            const a = (k * tau) / 8,
-              r = k % 2 ? 3 : 12;
-            g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-          }
-          g.fill();
-        }
-        g.restore();
-      }
-    }
-    g.fillStyle = '#db9c86';
-    g.fillRect(0, 210, w, 2);
-    g.fillStyle = '#fffef7';
-    g.fillRect(0, 250, w, 6);
-  });
-  // A pleated surface of revolution with a scalloped hem, satin piping and overskirt.
-  function gown(d) {
-    const g = new T.Group(),
-      satin = mat(d.color, 0.54, { map: lace, side: T.DoubleSide }),
-      sash = mat(d.trim, 0.3);
-    const flare = d.dash ? 0.62 : d.shield ? 1.04 : 0.89;
-    const waist = d.dash ? 0.46 : d.bonus ? 0.8 : 0.64;
-    const skirt = new T.LatheGeometry(
-      [
-        [d.width, 0.15],
-        [d.width * 0.98, 0.22],
-        [d.width * flare, 0.41],
-        [d.width * waist, 0.6],
-        [0.21, 0.74],
-        [0.18, 0.86],
-        [0.16, 0.96],
-      ].map((a) => new T.Vector2(...a)),
-      96
-    );
-    const pos = skirt.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const a = Math.atan2(pos.getX(i), pos.getZ(i)),
-        t = 1 - pos.getY(i);
-      const k = 1 + 0.085 * t * Math.cos(a * 16);
-      pos.setXYZ(i, pos.getX(i) * k, pos.getY(i) + 0.026 * t * Math.cos(a * 8), pos.getZ(i) * k);
-    }
-    skirt.computeVertexNormals();
-    mesh(g, skirt, satin, 0, 0, 0);
-    drum(g, sash, 0, 0.755, 0, 0.216, 0.102);
-
-    g.userData.satin = satin;
-    for (const s of [-1, 1]) {
-      oval(g, satin, s * 0.175, 0.86, 0, 0.087, 0.09, 0.105);
-      oval(g, sash, s * 0.116, 0.76, -0.22, 0.128, 0.077, 0.055).rotation.z = s * 0.31;
-      oval(g, sash, s * 0.117, 0.56, -0.39, 0.043, 0.272, 0.035).rotation.set(0.68, 0, s * 0.29);
-    }
-    oval(g, gold, 0, 0.76, -0.265, 0.046);
-    if (d.cooldown || d.quiet) {
-      for (const y of [0.29, 0.46]) {
-        const radius = d.width * (y < 0.4 ? 0.98 : 0.87);
-        const tier = new T.CylinderGeometry(radius * 0.81, radius * 1.04, 0.14, 48, 1, true);
-        mesh(g, tier, satin, 0, y + 0.07, 0);
-        ring(g, d.quiet ? ivory : sash, 0, y, 0, radius * 1.04, 0.012).rotation.x = Math.PI / 2;
-      }
-    }
-    for (let j = 0; j < 8; j++) {
-      const a = group(g);
-      a.rotation.y = (j * tau) / 8;
-      if (d.shield || d.bonus) {
-        for (let k = -2; k <= 2; k++) {
-          const theta = (k * Math.PI) / 20;
-          const height = 0.44 + 0.022 * k * k;
-          const radius = d.width * (flare + ((waist - flare) * (height - 0.41)) / 0.19 + 0.04);
-          oval(a, d.shield ? ivory : gold, Math.sin(theta) * radius, height, Math.cos(theta) * radius, 0.045);
-        }
-      } else if (!d.cooldown && !d.quiet) {
-        flower(a, 0, 0.39, d.width * (flare + 0.04), d.dash ? 0.069 : 0.05, sash);
-      }
-    }
-    batch(g);
-    return g;
-  }
-  const stands = dresses.map((d) => {
+  const { wardrobe, silk } = buildGowns(T, dresses, index, { texture, mesh, oval, drum, group, batch });
+  const stands = dresses.map((d, i) => {
     const g = prop(d);
     drum(g, gold, 0, 0.105, 0, 1.29, 0.21);
     drum(g, ivory, 0, 0.22, 0, 1.23, 0.08);
@@ -745,7 +635,7 @@ function buildSalon(T, scene, round) {
     oval(g, wood, 0, 2.57, 0, 0.17, 0.22);
     oval(g, gold, 0, 2.8, 0, 0.09);
     batch(g);
-    const dress = gown(d);
+    const dress = wardrobe[i].clone();
     put(g, dress, 0, 0.38, 0);
     dress.scale.setScalar(2.22);
     ring(g, light, 0, 0.07, 0, 1.56, 0.036).rotation.x = Math.PI / 2;
@@ -796,11 +686,7 @@ function buildSalon(T, scene, round) {
     mama = buildMamma();
   scene.add(mi.root, mama.g);
   mama.g.scale.setScalar(1.39);
-  const wardrobe = dresses.map((d) => {
-    const dress = gown(d);
-    mi.body.add(dress);
-    return dress;
-  });
+  mi.body.add(...wardrobe);
   const wreath = group(mi.head);
   for (let i = 0; i < 12; i++) {
     const a = (i * tau) / 12;
@@ -883,6 +769,7 @@ function buildSalon(T, scene, round) {
     mi,
     mama,
     wardrobe,
+    silk,
     miShadow,
     mamaShadow,
     friendModels,

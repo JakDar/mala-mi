@@ -133,11 +133,37 @@ test('a spring launches Mi, grants a time bonus once, and can be bypassed quietl
   expect(badges(r)).toEqual([true, false, true]);
 });
 
-test('spotlight alerts Mama unless Mi sneaks', () => {
+test('every room has its own instructions and six white bridal designs', () => {
+  for (const level of levels) {
+    const r = newRound(level);
+    expect(level.guide).toHaveLength(3);
+    expect(r.dresses.every((d) => d.color === 0xffffff)).toBeTrue();
+    expect(new Set(r.dresses.map((d) => d.cut)).size).toBe(6);
+  }
+});
+
+test('outside the spotlight Mama can still see Mi and hear running', () => {
+  for (const level of levels.slice(2)) {
+    const r = newRound(level);
+    Object.assign(r.player, level.start);
+    Object.assign(r.mama, { ...level.start, z: r.player.z - 7, yaw: Math.PI });
+    simulate(r, 0.02);
+    expect(r.inSpotlight).toBeFalse();
+    expect(r.chase).toBeGreaterThan(0);
+    r.chase = 0;
+    r.mama.yaw = 0;
+    simulate(r, 0.04, { forward: 1 });
+    expect(r.chase).toBeGreaterThan(0);
+  }
+});
+
+test('spotlight alerts Mama from across the room unless Mi sneaks', () => {
   for (const sneak of [true, false]) {
     const r = newRound(levels[2]);
     Object.assign(r.player, r.spots[0], { z: r.spots[0].z + 5 });
     simulate(r, 0.1, { sneak });
+    expect(r.inSpotlight).toBeTrue();
+    expect(distance(r.mama, r.player)).toBeGreaterThan(19);
     expect(!!r.chase).toBe(!sneak);
   }
 });

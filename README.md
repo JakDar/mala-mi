@@ -7,10 +7,14 @@ It links to Mi Tower and Ślubna przymiarka. Both games share the character rigs
 ## Ślubna przymiarka
 
 Open `przymiarka.html` in a WebGL 2 browser. Take six photos in each of four rooms.
+The six white wedding gowns have different cuts, with embroidery specific to each room.
+Each stage explains its rules before the timer starts. Pause to read them again.
 The ballroom and conservatory accept any mirror. In the theatre and observatory,
 follow the compass to the mirror with the glowing gold frame. Other mirrors stay
 visible and remind you where to go.
-The theatre and observatory have moving spotlights that alert Mama unless Mi sneaks.
+In the theatre and observatory, moving spotlights alert Mama from across the room.
+Sneaking prevents the spotlight alarm. Mama can still see Mi up close, and she
+can see and hear her outside the light.
 
 - Use W/S to run or back up, A/D to turn, Space to jump, E to dash, Shift to sneak,
   P or Esc to pause and M to toggle audio. The arrow keys also work.

@@ -64,6 +64,25 @@ test('a fall costs a heart and returns Mi to the latest flag', () => {
   expect(r.player.grounded).toBeTrue();
   expect(r.checkpoint).toBe(0);
 });
+
+test('a late jump off a flag still aims at the immediately following raft', () => {
+  const r = start(6);
+  while (r.standing === 0 && !r.result) input(r, { forward: 1 }, 1);
+  input(r, { forward: 1 }, 8);
+  input(r, { forward: 1, jump: true }, 1);
+  expect(r.landing).toBe(r.rafts[1]);
+});
+
+test('lilies keep moving smoothly through the respawn delay', () => {
+  const r = start(6);
+  while (!r.hits && !r.result) input(r, { turn: 1 }, 1);
+  const lily = r.rafts.find((a) => a.moving);
+  for (let i = 0; i < 75; i++) {
+    const before = lily.x;
+    input(r, {}, 1);
+    expect(Math.abs(lily.x - before)).toBeLessThan(0.03);
+  }
+});
 test('cross the moving rafts with directional inputs and jumps', () => {
   const r = start(6);
   while (!r.result && r.elapsed < 130) {
