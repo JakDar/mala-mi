@@ -218,9 +218,9 @@ function buildOutdoors(T, scene, level, kit) {
           oval(
             g,
             j % 2 ? juice : bottle,
-            Math.sin(j * 2.4) * 0.14,
+            Math.sin(j * 2.4) * 0.13,
             0.2 + 0.07 * Math.sin(j),
-            Math.cos(j * 2.4) * 0.14,
+            Math.cos(j * 2.4) * 0.13,
             0.088
           );
         oval(g, leaf, 0.02, 0.325, 0, 0.134, 0.062, 0.08).rotation.z = 0.56;
@@ -228,24 +228,59 @@ function buildOutdoors(T, scene, level, kit) {
       batch(g);
       return g;
     });
-    // Use Mi Tower's body, scalloped hem, ten feelers and pale eyes.
+    // Reshape only the island's copy of the Mi Tower mesh. Keep its full height.
     const { hatBodyGeo, hatFingerGeo, hatEyeGeo } = hatifnatParts(T);
-    const ghost = mat(0xe3f6ff, 0.53, { emissive: 0x406281, emissiveIntensity: 0.42 });
-    const edge = mat(0x444379);
+    const stalk = hatBodyGeo.attributes.position;
+    for (let i = 0; i < stalk.count; i++) {
+      const y = stalk.getY(i);
+      const base = Math.max(0, 1 - y / 0.7);
+      const width = 0.81 - 0.085 * base;
+      // Round the cap above the last straight ring and soften the scalloped hem.
+      const height = y > 1.1 ? 1.4 - (1.4 - y) * 0.56 : y * (y < 0.03 ? 0.5 : 1.12);
+      stalk.setXYZ(i, stalk.getX(i) * width - 0.05 * base ** 2, height, stalk.getZ(i) * width);
+    }
+    hatBodyGeo.rotateY(Math.PI); // Keep the lathe seam away from the face.
+    hatBodyGeo.computeVertexNormals();
+    const ghost = mat(0xe9f9ff, 0.64, { emissive: 0x527594, emissiveIntensity: 0.45 });
+    // Project the ink, sclera and pupil onto each eye, sharing one draw for the pair.
+    const eyeMap = texture(128, 128, (g) => {
+      g.fillStyle = '#493542';
+      g.fillRect(0, 0, 128, 128);
+      g.fillStyle = '#f2fbff';
+      g.beginPath();
+      g.arc(64, 64, 55, 0, tau);
+      g.fill();
+      g.fillStyle = '#852736';
+      g.beginPath();
+      g.arc(64, 50, 18, 0, tau);
+      g.fill();
+    });
+    const gaze = new T.MeshBasicMaterial({ map: eyeMap });
+    const { position, uv } = hatEyeGeo.attributes;
+    const diameter = 2 * hatEyeGeo.parameters.radius;
+    for (let i = 0; i < position.count; i++)
+      uv.setXY(i, 0.5 + position.getX(i) / diameter, 0.5 + position.getY(i) / diameter);
     for (let i = 0; i < level.total + 3; i++) {
       const g = group(scene),
         body = group(g);
-      mesh(body, hatBodyGeo, ghost, 0, 0, 0, 1.15, 1, 1.1);
-      const arms = group(body);
+      mesh(body, hatBodyGeo, ghost, 0, 0, 0);
       for (const s of [-1, 1]) {
-        mesh(body, hatEyeGeo, edge, s * 0.078, 1.18, 0.174, 1.23, 1.24, 0.53);
-        mesh(body, hatEyeGeo, lamp, s * 0.078, 1.18, 0.186, 1.04, 1.04, 0.52);
-        for (let j = -2; j <= 2; j++) {
-          const finger = mesh(arms, hatFingerGeo, ghost, s * 0.185, 1.01, 0, 1.14, 1 - Math.abs(j) * 0.12, 1.14);
-          finger.rotation.set(j * 0.11, 0, s * (-1 + j * 0.38));
-        }
+        const eye = mesh(body, hatEyeGeo, gaze, s * 0.059, 1.19, 0.133, 1, 1.16, 0.3);
+        eye.rotation.set(-0.09, s * 0.4, 0, 'YXZ');
       }
       batch(body);
+      const hands = [-1, 1].map((s) => {
+        const hand = group(body, s * 0.132, 0.84, 0);
+        const carrying = s < 0;
+        for (let j = -2; j <= 2; j++) {
+          const length = (carrying ? 0.91 : 0.68) - Math.abs(j) * 0.04;
+          const finger = mesh(hand, hatFingerGeo, ghost, 0, j * 0.009, 0, 1.05, length, 1.05);
+          const grip = carrying ? (j === 0 ? 1.03 : 0.4) : 0;
+          finger.rotation.set(0, grip, s * (-Math.PI / 2 + j * (carrying ? 0.3 : 0.52)), 'YXZ');
+        }
+        batch(hand);
+        return hand;
+      });
       const halo = ring(g, aqua, 0, 0.03, 0, 0.46, 0.025);
       halo.rotation.x = Math.PI / 2;
       const spark = group(g, 0, 1.49, 0);
@@ -254,13 +289,14 @@ function buildOutdoors(T, scene, level, kit) {
       batch(spark);
       const cargo = items.map((item) => {
         const o = item.clone();
-        body.add(o);
-        o.position.set(-0.45, 0.88, 0.26);
-        o.rotation.z = 0.26;
+        hands[0].add(o);
+        o.position.set(-0.232, -0.015, 0.143);
+        o.rotation.z = 0.18;
+        o.scale.setScalar(0.7);
         return o;
       });
       shadow(g, 1.5);
-      enemies.push({ g, body, spark, halo, cargo });
+      enemies.push({ g, body, hands, spark, halo, cargo });
     }
     blaster = group(mi.body, 0.52, 0.86, 0.27);
     blaster.scale.setScalar(1.37);
@@ -463,7 +499,7 @@ function buildOutdoors(T, scene, level, kit) {
       blaster.rotation.y = posing ? 0.34 : 0;
       blaster.scale.setScalar(posing ? 1.18 : 1.37);
     }
-    enemies.forEach(({ g, body, spark, halo, cargo }, i) => {
+    enemies.forEach(({ g, body, hands, spark, halo, cargo }, i) => {
       const a = r.enemies[i];
       g.visible = !!a && !posing;
       if (!a) return;
@@ -471,8 +507,11 @@ function buildOutdoors(T, scene, level, kit) {
       g.position.set(a.x, 0, a.z);
       g.rotation.y = Math.PI - bearing(a, p);
       g.scale.setScalar(a.size);
-      body.position.y = 0.07 + 0.044 * Math.sin(t * 5 + a.phase);
-      body.rotation.z = 0.095 * Math.sin(t * 5 + a.phase);
+      const sway = Math.sin(t * 5 + a.phase);
+      body.position.y = 0.07 + 0.044 * sway;
+      body.rotation.z = 0.095 * sway;
+      hands[0].rotation.z = -0.07 * sway;
+      hands[1].rotation.z = 0.14 * sway;
       body.scale.y = a.stun ? 0.6 : posing ? 1 : clamp(1.2 - a.delay, 0.03, 1);
       halo.material = a === r.aim ? aimLight : aqua;
       halo.scale.setScalar(
