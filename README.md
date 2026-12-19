@@ -35,21 +35,27 @@ can see and hear her outside the light.
   high scores locally. Photos last for one attempt.
 
 The observatory unlocks three outdoor stages. An existing save with a win in the
-observatory also unlocks the island. Outside, A/D and the stick steer left and right
-without turning the camera. E still dashes.
+observatory also unlocks the island. Each stage describes the wedding errand and its
+controls before play and on pause.
 
 - **Wyspa Hatifnatów**. Find six white boho gowns on the forest trails and take
   each one to the sun mirror in the central clearing. Putting on a gown starts
   a chase. Hattifatteners carry beetroot, wine and blueberries. A stain costs
   150 points and sends the gown back to its stand. Mama still takes a heart
   on contact. Aim with the mouse and click or hold the left button to shoot.
-  Touch controls aim and fire automatically. Jump or dash while the tank refills.
-- **Bańka nad doliną**. Hold Space or Wzlot to rise, release to descend. W/S or the
-  vertical stick changes speed. Pass through at least 18 of 24 wreaths by the end
-  of the course. A perfect run earns the accuracy star.
-- **Do latarni**. Jump between rafts and moving lily pads. Steer in midair.
-  Hold jump to bounce on landing. A fall costs a heart and sends Mi back to
-  the last red flag. Reach the lighthouse after 24 crossings.
+  Touch controls aim and fire automatically. Jump or dash (E) while the tank refills.
+- **Rakietą po wianek**. Ride the chili rocket to the finish with at least 108
+  flowers. Tap A/D or left/right to switch ribbons, jump over cakes with Space,
+  W or Up, and slide under bows with S or Down. Swipe in those four directions
+  on a touchscreen or use the on-screen arrows. Flower streaks build speed and
+  multiply the score. Golden feathers restore one missing heart.
+- **Dwie obrączki**. Find a wedding band at the waterfall and another near the
+  lighthouse. Either route can be first. The first band returns Mi to the fork.
+  Move with WASD, arrows or the stick. Jump twice with Space or the jump button,
+  bounce off mushrooms and knock guards away with E or the spin button. Drag
+  to orbit the camera and press R to reset the view. New flags heal a missing
+  heart and set the respawn point. Collecting both rings opens the wedding photo.
+  Reopen it from the last stage after a campaign win, or download a copy.
 
 Use `bun test` to test the simulation, including complete runs using movement inputs.
 The `?debug` flag exposes the active round via `window.__salon.round`.

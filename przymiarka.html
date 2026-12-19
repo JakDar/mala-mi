@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#752042">
 <title>Ślubna przymiarka · Gry Małej Mi</title>
-<link rel="stylesheet" href="przymiarka/style.css?v=las1">
+<link rel="stylesheet" href="przymiarka/style.css?v=slub1">
 </head>
 <body>
 <div id="speed"></div>
@@ -25,7 +25,17 @@
   <button id="play">▶ &nbsp;Graj</button>
   <button id="again" hidden>Od początku</button>
   <small id="best"></small>
+  <button id="keepsake" hidden>Zdjęcie ze ślubu</button>
 </main>
+<section id="wedding" hidden aria-labelledby="weddingTitle">
+  <article>
+    <h1 id="weddingTitle">Gotowa do ślubu!</h1>
+    <img id="weddingPhoto" width="1536" height="1024" alt="Mi w białej sukni i wianku trzyma Papryczka za rękę pod kwitnącą jabłonią. Na poduszce błyszczą obie obrączki.">
+    <p>– Tak – powiedziała Mi, zanim ktokolwiek zdążył zapytać.</p>
+    <div id="weddingStats"></div>
+    <nav><a href="assets/slub.webp" download="Mi-i-Papryczek.webp">Pobierz zdjęcie</a><button id="return">Wróć do gry</button></nav>
+  </article>
+</section>
 <section id="hud" hidden>
   <div id="stats" class="pill"><span id="hearts"></span><strong id="score"></strong><span id="count"></span></div>
   <div id="clock" class="pill"></div>
@@ -37,6 +47,7 @@
   <div id="toast" hidden></div>
   <div id="polaroid" hidden><img alt="Zdjęcie z przymiarki" id="shot"><div id="caption"></div></div>
   <div id="controls" class="touch">
+    <div id="lanes" hidden><button aria-label="W lewo">←</button><button aria-label="W prawo">→</button></div>
     <div id="pad"><div id="thumb"></div></div>
     <button id="sneak" aria-label="Skradanie"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20 17 7M7 17Q5 3 19 3Q22 8 18 12L14 12 16 14Q13 17 7 17Z"/></svg>Cicho</button>
     <button id="jump" aria-label="Skok">↑<small>Skok</small></button>
@@ -45,15 +56,17 @@
   <div class="desktop pill" id="hint"></div>
 </section>
 <script src="models.js"></script>
-<script src="przymiarka/adventures.js?v=las1"></script>
-<script src="przymiarka/round.js?v=las1"></script>
+<script src="przymiarka/adventures.js?v=slub1"></script>
+<script src="przymiarka/round.js?v=slub1"></script>
 <script src="przymiarka/fittings.js?v=las1"></script>
 <script src="przymiarka/greenhouse.js?v=las1"></script>
 <script src="przymiarka/gowns.js?v=las1"></script>
 <script src="przymiarka/salon.js?v=las1"></script>
 <script src="przymiarka/birds.js?v=las1"></script>
 <script src="przymiarka/woodland.js?v=las1"></script>
-<script src="przymiarka/outdoors.js?v=las2"></script>
-<script src="przymiarka/play.js?v=las1"></script>
+<script src="przymiarka/ribbons.js?v=slub1"></script>
+<script src="przymiarka/islands.js?v=slub1"></script>
+<script src="przymiarka/outdoors.js?v=slub1"></script>
+<script src="przymiarka/play.js?v=slub1"></script>
 </body>
 </html>

@@ -97,7 +97,7 @@ const chapters = [
     paper: '#ffd0ab',
     trim: 0xbb2245,
     fog: 0xffdcbe,
-    tip: 'Zrób zdjęcie w każdej z sześciu białych sukien.',
+    tip: 'Papryczek już ma garnitur. A Mi? Zrób zdjęcia w sześciu sukniach, żeby miała z czego wybrać.',
     guide: [
       'Podbiegnij do sukni, potem do dowolnego lustra. Uwaga, błysk przyciąga Mamę!',
       'Mama widzi Cię i słyszy kroki. Idź na palcach albo schowaj się w kabinie.',
@@ -119,7 +119,7 @@ const chapters = [
     wing: 0,
     trim: 0x16877d,
     fog: 0xc2eadb,
-    tip: 'Sześć sukien, sześć zdjęć. Wciąż pasuje każde lustro.',
+    tip: 'Ślub pod jabłonią! Sprawdź na zdjęciach, która z sześciu sukien pasuje do kwiatów. Wybierz dowolne lustro.',
     guide: [
       'Pod kwiatową bramą naciśnij {dash}. Wyskoczysz z drugiej w tym samym kolorze.',
       'Mama nie zna skrótu. Jeśli znów Cię dogania, Migotka i Włóczykij mogą ją zagadać.',
@@ -144,7 +144,7 @@ const chapters = [
     paper: '#c889ac',
     trim: 0x95163a,
     fog: 0xe49eac,
-    tip: 'Każda suknia ma teraz swoje lustro. Szukaj złotej ramy.',
+    tip: 'Czas na próbę pierwszego tańca. Zrób sześć zdjęć w świetle rampy. Każda suknia ma swoje złote lustro.',
     guide: [
       'W cieniu Mama nadal Cię widzi i słyszy. Możesz schować się za parawanem.',
       'Wbiegniesz w światło? Mama ruszy za Tobą nawet z drugiego końca sali.',
@@ -169,7 +169,7 @@ const chapters = [
     paper: '#56699a',
     trim: 0x433988,
     fog: 0x6373ae,
-    tip: 'Tym razem wszystkie suknie są na podestach.',
+    tip: 'A jeśli wesele potrwa do rana? Sfotografuj sześć sukien w blasku gwiazd. Wszystkie są na podestach.',
     guide: [
       'Weź rozbieg i skocz tuż przed podestem. Samo podejście nie wystarczy.',
       'Po każdej przymiarce idź za strzałką do lustra ze złotą ramą.',

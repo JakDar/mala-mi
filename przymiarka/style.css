@@ -209,3 +209,54 @@ canvas.aiming{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/200
 @media(max-height:500px) and (orientation:landscape){
   .forest #toast{top:88px;max-width:28vw}
 }
+#keepsake{color:#a72442;text-decoration:underline;font-size:15px;margin-top:8px}
+#wedding{position:fixed;inset:0;display:grid;place-items:center;overflow:auto;padding:12px;background:radial-gradient(ellipse,#903857e0,#310e29ed),url(../assets/dolina.webp) center/cover;touch-action:pan-y}
+#wedding *{touch-action:pan-y}
+#wedding article{width:min(96vw,93dvh,1020px);padding:clamp(12px,2.1vh,28px);text-align:center;background:#fffae9;color:#642b3b;border:2px solid #ffdc99;border-radius:20px;box-shadow:0 12px 64px #2e101895,inset 0 0 0 5px #fffae9,inset 0 0 0 6px #dda971}
+#wedding h1{font-size:clamp(26px,5.3vh,64px);margin:0 0 1.8vh}
+#wedding img{display:block;width:100%;height:auto;border-radius:8px}
+#wedding p{font:900 clamp(15px,2.2vh,23px)/1.25 Fraunces,serif;text-wrap:balance;margin:1.55vh 0 .75vh}
+#weddingStats{font-size:clamp(13px,1.9vh,18px)}
+#wedding nav{display:flex;align-items:center;justify-content:center;gap:6%;margin-top:1.6vh}
+#return{border-radius:24px;padding:8px 18px;font-size:16px;background:#b72449;color:white}
+@media(max-width:400px) and (orientation:portrait){
+ #wedding{padding:6px}
+ #guide li{margin:5px 0;font-size:13px}
+ #intro{font-size:14px;margin:6px 0}
+ #play{margin-top:5px}
+}
+@media (max-height:530px) and (orientation:landscape){
+ #wedding article{width:min(96vw,208dvh);display:grid;grid-template-columns:55% 1fr;align-items:center;gap:6px 12px}
+ #wedding img{grid-row:1/5;grid-column:1}
+ #wedding nav{flex-wrap:wrap;gap:5px}
+ #wedding p,#wedding h1{margin:0}
+}
+#lanes button{font-size:30px;width:62px;height:62px;left:15px}
+#lanes button+button{left:84px}
+.sky #dash small,.river #dash small{font-size:12px}
+.sky #status{color:#ffdc84}
+.sky #toast,.river #toast{top:18%;font-size:15px;max-width:84vw;text-align:center}
+.sky #clock{font-size:16px}
+.sky #progress,.river #progress{right:18px}
+.sky #target{max-width:95vw}
+@media(max-width:800px),(max-height:600px){
+ .sky #toast,.river #toast{top:22%;font-size:13px}
+ .sky #clock{font-size:12px}
+ .sky #target,.river #target{font-size:12px;top:85px}
+ .sky #progress,.river #progress{right:9px}
+}
+@media(max-height:500px){
+ .sky #target,.river #target{top:49px;left:50%;transform:translateX(-50%)}
+ .sky #toast,.river #toast{top:auto;bottom:15%;max-width:52vw}
+}
+@media(prefers-reduced-motion:no-preference){
+ #wedding article{animation:unfold .55s ease-out;position:relative;z-index:1}
+ #wedding::before,#wedding::after{content:"";position:fixed;inset:-40% -10%;pointer-events:none;background:
+ radial-gradient(ellipse 4px 8px at 17% 22%,#ffaabd 90%,transparent),
+ radial-gradient(circle 3px at 81% 62%,#ffe39b 90%,transparent),
+ radial-gradient(ellipse 6px 4px at 49% 80%,#fff5b9 90%,transparent);
+ background-size:143px 227px;animation:shower 6s linear both}
+ #wedding::after{background-size:230px 160px;animation-delay:.7s}
+ @keyframes shower{0%{opacity:0;transform:translateY(-42%) rotate(-12deg)}12%{opacity:.9}100%{opacity:0;transform:translateY(40%) rotate(18deg)}}
+ @keyframes unfold{from{opacity:.1;transform:translateY(16px) rotate(-2deg) scale(.93)}}
+}

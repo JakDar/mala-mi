@@ -15,7 +15,7 @@ const adventures = [
     fog: 0xa2c8ce,
     trim: 0xba5728,
     total: 6,
-    tip: 'Zrób zdjęcia w sześciu sukniach boho. Uważaj na Mamę!',
+    tip: 'Ostatnia przymiarka przed ślubem! Donieś do lustra sześć sukien boho bez plam. Mama też tu jest!',
     guide: [
       'Włożysz suknię? Hatifnaty ruszą za Tobą! Biegnij do lustra na środku polany.',
       'Buraczki, wino, jagody… Za plamę tracisz 150 pkt i musisz wrócić po suknię.',
@@ -28,40 +28,40 @@ const adventures = [
   },
   {
     mode: 'flight',
-    name: 'Bańka nad doliną',
-    seconds: 84,
-    target: 42,
-    required: 18,
-    fog: 0xf3b5ae,
-    total: 24,
-    tip: 'Wiatr porwał welon! Przeleć przez 18 z 24 wianków.',
+    name: 'Rakietą po wianek',
+    seconds: 85,
+    target: 60,
+    required: 108,
+    spacing: 3.4,
+    fog: 0xffc7ba,
+    tip: 'Wiatr porwał ślubny wianek! Wskakuj na chili, zbierz 108 kwiatów na nowy i doleć do mety.',
     guide: [
-      'Bańka leci sama. Skręcaj na boki i celuj w środek świecącego wianka.',
-      'Przytrzymaj {lift}, żeby się wznieść. Puść, żeby opaść.',
-      'Zwolnij przed zakrętem. Możesz ominąć najwyżej sześć wianków.',
+      'Zmieniaj wstążki, żeby ominąć prezenty. Kwiaty zebrane w serii dodają gazu.',
+      'Tort na drodze? {leap} Złote piórko przywraca serce.',
+      'Pod kokardą zrób ślizg. {slide}',
     ],
-    hint: 'A/D · skręt    W/S · gaz i hamulec    Spacja · wzlot',
-    touch: 'Drążek · skręt i tempo    Przytrzymaj ↑ · wzlot    » · zryw',
-    success: 'Welon złapany!',
-    failure: 'Welon odleciał!',
+    hint: 'A/D lub ← → · wstążka    ↑ / spacja · skok    ↓ · ślizg',
+    touch: 'Przesuń palcem    ← → · wstążka    ↑ · skok    ↓ · ślizg',
+    success: 'Wianek gotowy!',
+    failure: 'Chili w krzakach!',
   },
   {
     mode: 'river',
-    name: 'Do latarni',
-    seconds: 126,
-    target: 34,
-    fog: 0xa7e3ed,
-    total: 24,
-    tip: 'Ostatni prom już odpłynął. Do latarni trzeba doskakać!',
+    name: 'Dwie obrączki',
+    seconds: 210,
+    target: 82,
+    fog: 0xafe4f3,
+    total: 2,
+    tip: 'Pudełko wpadło do rzeki! Złap obie obrączki, zanim Papryczek stanie pod jabłonią.',
     guide: [
-      'Biegnij i przytrzymaj {jump}. Mi odbije się przy każdym lądowaniu.',
-      'Celuj w jasny okrąg. Lilie się ruszają, więc poprawiaj kierunek w locie.',
-      'Kąpiel kosztuje jedno serce. Wracasz do ostatniej czerwonej chorągiewki.',
+      'Z przystani rusz pod wodospad albo do latarni. Po pierwszej obrączce wrócisz tu skrótem.',
+      'Skocz drugi raz w powietrzu, żeby dolecieć dalej. Nowa flaga oddaje serce i zapisuje miejsce powrotu.',
+      'Hatifnat na drodze? Wciśnij {spin} tuż przed nim. Piruet zepchnie go do wody.',
     ],
-    hint: 'WASD · bieg    Spacja · skok',
-    touch: 'Drążek · bieg   ↑ · skok   » · zryw',
-    success: 'Wszyscy na wesele!',
-    failure: 'Plusk!',
+    hint: 'WASD · bieg    2 × spacja · podwójny skok    E · piruet    R · reset kamery',
+    touch: 'Drążek · bieg    2 × ↑ · podwójny skok    ↻ · piruet    Przeciągnij · obrót',
+    success: 'Gotowa do ślubu!',
+    failure: 'Jeszcze raz po obrączki!',
   },
 ];
 
@@ -92,41 +92,243 @@ function adventureLevel(level) {
     ].map(([x, z]) => at(x, 0, z));
     level.pads = [at(-19, 0.85, -10), at(18, 0.85, 8), at(0, 0.85, -20)];
   } else if (level.mode === 'flight') {
-    level.start = at(0, 6, 0);
-    level.gates = Array.from({ length: level.total }, (_, i) =>
-      at((i < 8 ? 6 : 9) * Math.sin(i * 1.12), 7.5 + (i < 8 ? 4 : 5.2) * Math.sin(i * 1.48), -24 - i * 30)
-    );
-    level.pads = [3, 11, 19].map((i) => {
-      const g = level.gates[i];
-      return at(g.x + 2.35, g.y, g.z);
-    });
+    level.start = at(0, 0, 0);
+    level.rows = 60;
+    level.length = level.rows * 32 + 44;
+    level.pads = [12, 30, 51].map((i) => at(0, 3.2, -42 - i * 32));
+    level.total = level.rows * 3 - level.pads.length;
   } else {
-    level.rafts = Array.from({ length: level.total + 1 }, (_, i) => {
-      const flag = i % 6 === 0;
-      const moving = !flag && i > 4 && i % 3 !== 1;
-      const x = 5 * Math.sin(i * 0.72);
-      return {
-        ...at(x, 1.25 + 0.5 * Math.sin(i * 1.45), -8 * i),
-        base: x,
-        flag,
-        moving,
-        radius: flag ? 3.5 : moving ? 2.36 : 2.6,
-      };
-    });
-    level.start = level.rafts[0];
-    level.pads = [4, 12, 20].map((i) => {
-      const a = level.rafts[i];
-      return at(a.x + (i === 12 ? -2.6 : 1.9), a.y + 1, a.z);
-    });
+    buildIslands(level);
   }
   return level;
 }
 
+// Every row has a flower trail reachable in at most one lane change.
+// The three feather jumps are fixed, while the rest of the ride changes on retry.
+function ribbonRows(level, random) {
+  let lane = 0;
+  let previous;
+  return Array.from({ length: level.rows }, (_, i) => {
+    const z = -42 - i * 32;
+    const feather = level.pads.some((a) => a.z === z);
+    const from = lane;
+    if (i < 9) lane = [0, 0, 1, 1, 0, -1, -1, 0, 0][i];
+    else if (feather) lane = 0;
+    else if (random() < 0.72) lane = lane ? 0 : random() < 0.5 ? -1 : 1;
+    let action = null;
+    if (i === 4 || feather) action = 'cake';
+    else if (i === 8) action = 'bow';
+    else if (i > 9 && !previous && !level.pads.some((a) => a.z === z - 32) && random() < 0.72)
+      action = random() < 0.5 ? 'cake' : 'bow';
+    const blocks = [-1, 0, 1].map((n) => {
+      if (n === lane) return action;
+      if (i < 2) return null;
+      if (action && i % 3 === 1) return action;
+      return n === from || i % 3 === 0 || random() < 0.48 ? 'gift' : null;
+    });
+    previous = action;
+    return { lane, z, action, blocks, feather };
+  });
+}
+
+// Coordinates are absolute so both climbs can be seen from the fork.
+// A moving island can carry Mi, but never changes the map used for a retry.
+function buildIslands(level) {
+  const islands = (level.islands = []);
+  function route(branch, points) {
+    let previous = branch ? islands[level.fork] : null;
+    for (const [x, y, z, kind = 'rock', guard = false] of points) {
+      const flag = kind === 'flag',
+        ring = kind === 'ring';
+      const radius =
+        kind === 'hub' ? 5 : flag || ring ? 3.9 : guard ? 3.4 : kind === 'lily' ? 2.55 : kind === 'spring' ? 2.75 : 3;
+      const island = { id: islands.length, branch, x, y, z, kind, radius, flag, guard, ring, next: [] };
+      if (previous) previous.next.push(island.id);
+      islands.push(island);
+      previous = island;
+    }
+  }
+  route(0, [
+    [0, 1.3, 0, 'flag'],
+    [0, 1.5, -8, 'raft'],
+    [-4, 2, -15, 'rock'],
+    [2, 1.25, -22, 'lily'],
+    [5, 3, -30, 'rock'],
+    [0, 3, -39, 'hub'],
+  ]);
+  level.start = { x: 0, y: 1.3, z: 0 };
+  level.fork = islands.length - 1;
+  route(-1, [
+    [-10, 2.1, -43, 'raft'],
+    [-15, 1, -50, 'lily'],
+    [-24, 1.35, -52, 'rock', true],
+    [-31, 2.4, -46, 'raft'],
+    [-39, 4, -50, 'spring'],
+    [-43, 9, -59, 'flag'],
+    [-34, 10.6, -64],
+    [-26, 11, -70, 'lift'],
+    [-31, 14, -79, 'rock', true],
+    [-41, 14.7, -79, 'spring'],
+    [-49, 20, -86, 'flag'],
+    [-45, 19, -96, 'lift'],
+    [-36, 21, -99],
+    [-28, 23, -94, 'rock', true],
+    [-21, 24, -102, 'spring'],
+    [-27, 29, -112, 'ring'],
+  ]);
+  route(1, [
+    [10, 2, -42, 'rock'],
+    [18, 1, -39, 'lily'],
+    [27, 1.5, -44, 'raft', true],
+    [34, 1, -51, 'lily'],
+    [27, 1.4, -59, 'lily'],
+    [17, 2.7, -61, 'flag'],
+    [14, 4.4, -71, 'raft', true],
+    [21, 4.8, -78, 'spring'],
+    [30, 10, -84, 'rock'],
+    [39, 10, -78, 'lift'],
+    [47, 13, -84, 'flag'],
+    [44, 14.5, -94, 'rock', true],
+    [35, 16.3, -99, 'lift'],
+    [29, 18, -108, 'rock'],
+    [38, 18, -114, 'spring'],
+    [47, 23, -120, 'ring'],
+  ]);
+  level.pads = [islands[4], ...[-1, 1].map((s) => islands.find((a) => a.branch === s && a.flag))].map((a) => ({
+    x: a.x,
+    y: a.y + 1,
+    z: a.z,
+  }));
+}
+
+function nextIsland(r) {
+  const a = r.islands[r.lastIsland];
+  if (a.id === r.level.fork) {
+    const branch = r.rings.length ? -r.rings[0] : r.player.x < 0 ? -1 : 1;
+    return r.islands[a.next[branch < 0 ? 0 : 1]];
+  }
+  return r.islands[a.next[0]] || a;
+}
+
+function returnToFlag(r, index) {
+  const a = r.islands[index];
+  Object.assign(r.player, { x: a.x, y: a.y, z: a.z, speed: 0, vy: 0, grounded: true, floor: a.y, yaw: 0 });
+  r.lastIsland = r.standing = r.checkpoint = index;
+  r.jumps = r.jumpBuffer = r.dash = r.cameraYaw = 0;
+  r.safe = 1.8;
+}
+
+function hopIslands(r, input, dt, emit) {
+  const { player: p, islands, level } = r;
+  for (const a of islands) {
+    const base = level.islands[a.id];
+    const x = a.x,
+      y = a.y;
+    if (a.kind === 'lily') a.x = base.x + 1.55 * Math.sin(r.elapsed * 1.52 + a.id);
+    if (a.kind === 'lift') a.y = base.y + 1.35 * Math.sin(r.elapsed * 1.82 + a.id);
+    if (a.id === r.standing) {
+      p.x += a.x - x;
+      p.y += a.y - y;
+    }
+  }
+  if (r.safe > 1.3) return;
+  r.cameraYaw += input.drag || 0;
+  if (input.jump) r.jumpBuffer = 0.15;
+  if (p.grounded) r.coyote = 0.12;
+  if (!r.coyote && !p.grounded) r.jumps = Math.max(1, r.jumps);
+  if (r.jumpBuffer && r.jumps < 2) {
+    const spring = !r.jumps && islands[r.lastIsland].kind === 'spring';
+    p.vy = spring ? 18 : r.jumps ? 10.9 : 11.5;
+    r.jumps++;
+    r.jumpBuffer = r.coyote = 0;
+    p.grounded = false;
+    r.standing = -1;
+    emit(spring ? 'spring' : 'jump');
+  }
+  const len = Math.hypot(input.turn, input.forward);
+  p.speed = len > 0.08 ? Math.min(1, len) * 9.6 : 0;
+  if (p.speed) p.yaw = r.cameraYaw + Math.atan2(input.turn, input.forward);
+  p.x += Math.sin(p.yaw) * p.speed * dt;
+  p.z -= Math.cos(p.yaw) * p.speed * dt;
+
+  const oldY = p.y;
+  p.vy -= 26 * dt;
+  p.y += p.vy * dt;
+  r.standing = -1;
+  p.floor = 0;
+  for (const a of islands) {
+    if (distance(p, a) > a.radius + 0.12 || oldY < a.y - 0.04) continue;
+    p.floor = a.y;
+    if (p.vy > 0 || p.y > a.y) continue;
+    p.y = a.y;
+    p.vy = r.jumps = 0;
+    r.standing = r.lastIsland = a.id;
+    if (a.flag || a.id === level.fork) {
+      if (r.checkpoint !== a.id) {
+        const heal = !a.visited && r.hearts < 3;
+        if (heal) r.hearts++;
+        emit(
+          'help',
+          heal
+            ? 'Flaga! +1 ♥'
+            : a.id === level.fork
+              ? 'W lewo pod wodospad, w prawo do latarni!'
+              : 'Tutaj wrócisz po kąpieli.'
+        );
+      }
+      r.checkpoint = a.id;
+    }
+    if (!a.visited) {
+      a.visited = true;
+      if (a.id !== 0) r.score += 50;
+      if (a.kind === 'spring') emit('spring', 'Muchomor! Skocz z kapelusza.');
+    }
+    if (a.ring && distance(a, p) < 2.1) {
+      if (r.rings.includes(a.branch)) {
+        returnToFlag(r, level.fork);
+        emit('portal', 'Ta już jest! Czas na drugą.');
+        return;
+      }
+      r.rings.push(a.branch);
+      r.progress++;
+      r.score += 1000;
+      if (r.progress === 1) {
+        returnToFlag(r, level.fork);
+        emit('portal', a.branch < 0 ? 'Pierwsza jest! Teraz do latarni →' : 'Pierwsza jest! Teraz pod wodospad ←');
+        return;
+      }
+    }
+    break;
+  }
+  p.grounded = r.standing >= 0;
+  if (p.y < -0.32) {
+    emit('splash', null, p);
+    hurt(r, emit, 'Plusk! −1 ♥');
+    returnToFlag(r, r.checkpoint);
+    return;
+  }
+  for (const guard of r.guards) {
+    const a = islands[guard.island];
+    guard.x = a.x + 1.04 * Math.sin(1.9 * r.elapsed + a.id);
+    guard.z = a.z + 0.43 * Math.cos(r.elapsed * 2);
+    if (guard.out || Math.abs(p.y - guard.y) > 1.65) continue;
+    const d = distance(p, guard);
+    const stomp = p.vy < 0 && p.y > guard.y + 0.7 && d < 1.35;
+    if ((r.dash && d < 3.45) || stomp) {
+      guard.out = r.elapsed;
+      r.score += 150;
+      emit('splash', null, guard);
+    } else if (!r.safe && d < 1.17) {
+      hurt(r, emit, 'Hatifnat! Zakręć się przy nim.');
+      r.safe = 1.25;
+    }
+  }
+}
+
 function newAdventure(level, random) {
-  const flight = level.mode === 'flight';
   const r = {
     level,
-    player: { ...level.start, yaw: 0, speed: 0, vy: 0, grounded: !flight, floor: level.start.y },
+    player: { ...level.start, yaw: 0, speed: 0, vy: 0, grounded: true, floor: level.start.y },
     left: level.seconds,
     elapsed: 0,
     hearts: 3,
@@ -169,8 +371,13 @@ function newAdventure(level, random) {
       fire: 0,
       random,
     });
-  } else if (flight) r.gate = 0;
-  else Object.assign(r, { rafts: level.rafts.map((a) => ({ ...a })), standing: 0, lastRaft: 0, checkpoint: 0 });
+  } else if (level.mode === 'flight') {
+    Object.assign(r, { rows: ribbonRows(level, random), row: 0, flower: 0, combo: 0, lane: 0, slide: 0 });
+  } else {
+    const islands = level.islands.map((a) => ({ ...a }));
+    const guards = islands.filter((a) => a.guard).map((a) => ({ island: a.id, x: a.x, y: a.y, z: a.z, out: 0 }));
+    Object.assign(r, { islands, guards, rings: [], standing: 0, lastIsland: 0, checkpoint: 0, jumps: 0, cameraYaw: 0 });
+  }
   return r;
 }
 
@@ -372,55 +579,69 @@ function spray(r, input, dt, emit) {
 }
 
 function fly(r, input, dt, emit) {
-  const p = r.player,
-    g = r.level.gates[r.gate];
-  p.speed = r.dash ? 29 : 14 + input.forward * 6 + r.gate * 0.13;
+  const { player: p, level } = r;
+  r.lane = clamp(r.lane + (input.lane || 0), -1, 1);
+  p.x += clamp(r.lane * level.spacing - p.x, -dt * 21, dt * 21);
+  p.speed = 24 - (10 * p.z) / level.length + Math.min(3, Math.floor(r.combo / 6)) * 2;
   p.z -= p.speed * dt;
-  p.x = clamp(p.x + input.turn * dt * 14, -14, 14);
-  p.vy = clamp(p.vy + (input.lift ? 31 : -25) * dt, -9, 10);
-  p.y = clamp(p.y + p.vy * dt, 0, 15);
-  if (p.y === 0 || p.y === 15) p.vy = 0;
-  if (p.z > g.z) return;
-  r.gate++;
-  if (Math.hypot(p.x - g.x, p.y + 0.8 - g.y) <= 3.4) {
-    r.progress++;
-    r.score += 175;
-    emit('ring');
-  } else {
-    r.hits++;
-    emit(
-      'hit',
-      r.progress >= r.level.required ? 'Obok!' : 'Obok! Jeszcze ' + (r.level.required - r.progress) + ' do celu'
-    );
-    if (r.hits > r.level.total - r.level.required) r.result = 'lost';
+  r.slide = Math.max(0, r.slide - dt);
+  if (input.duck) {
+    r.slide = 0.8;
+    p.y = p.vy = 0;
+    p.grounded = true;
   }
-  if (r.gate === r.level.total && r.progress >= r.level.required) r.result = 'won';
-}
-
-function nextRaft(r) {
-  return r.rafts[Math.min(r.lastRaft + 1, r.level.total)];
+  if (input.jump && p.grounded) {
+    r.slide = 0;
+    p.vy = 12;
+    p.grounded = false;
+    emit('jump');
+  }
+  p.vy -= 28 * dt;
+  p.y = Math.max(0, p.y + p.vy * dt);
+  if (!p.y) {
+    p.grounded = true;
+    p.vy = 0;
+  }
+  const row = r.rows[r.row];
+  if (row && p.z <= row.z + (1 - r.flower) * 8) {
+    const center = r.flower === 1;
+    const block = row.blocks[Math.round(p.x / level.spacing) + 1];
+    const crash =
+      center && !r.safe && (block === 'gift' || (block === 'cake' && p.y < 1.17) || (block === 'bow' && !r.slide));
+    if (crash) {
+      hurt(
+        r,
+        emit,
+        block === 'cake' ? 'Tort! Skocz wyżej.' : block === 'bow' ? 'Pod kokardą zrób ślizg!' : 'Omiń prezenty!'
+      );
+      r.combo = 0;
+    }
+    if (!crash && !(center && row.feather)) {
+      const onTrail = Math.abs(p.x - row.lane * level.spacing) < 1.56;
+      if (onTrail && (!center || !row.action || (row.action === 'cake' ? p.y >= 1.17 : r.slide))) {
+        r.progress++;
+        r.combo++;
+        r.score += 25 * (1 + Math.min(3, Math.floor(r.combo / 6)));
+        if (r.progress === level.required) emit('help', 'Wianek gotowy! Teraz do mety!');
+        else emit('petal');
+      } else r.combo = 0;
+    }
+    if (++r.flower === 3) {
+      r.flower = 0;
+      r.row++;
+    }
+  }
+  if (!r.result && -p.z >= level.length) r.result = r.progress >= level.required ? 'won' : 'lost';
 }
 
 function moveOutdoor(r, input, dt, emit) {
   const p = r.player;
-  const river = r.level.mode === 'river';
-  if (river) {
-    r.rafts.forEach((a, i) => {
-      if (!a.moving) return;
-      const prev = a.x;
-      a.x = a.base + Math.sin(r.elapsed * 1.55 + i) * 1.8;
-      if (r.standing === i) p.x += a.x - prev;
-    });
-    if (r.safe > 1.2) return;
-  }
-  if (input.jump || (river && input.lift)) r.jumpBuffer = 0.16;
+  if (input.jump) r.jumpBuffer = 0.16;
   if (p.grounded) r.coyote = 0.12;
   if (r.jumpBuffer && r.coyote) {
-    if (river) r.landing = nextRaft(r);
     p.vy = 10.6;
     r.jumpBuffer = r.coyote = 0;
     p.grounded = false;
-    r.standing = -1;
     emit('jump');
   }
   const len = Math.hypot(input.turn, input.forward);
@@ -432,59 +653,11 @@ function moveOutdoor(r, input, dt, emit) {
   p.speed = r.dash ? 17 : len > 0.08 ? Math.min(1, len) * (r.worn ? 8.6 : 9.6) : 0;
   p.x += r.dirX * p.speed * dt;
   p.z += r.dirZ * p.speed * dt;
-  // Ease the last part of a near miss onto the moving deck. Steering remains active.
-  if (river && r.landing && !p.grounded && p.vy < 0 && !r.dash && input.forward >= 0) {
-    const dest = r.landing;
-    const d = distance(dest, p);
-    if (d < dest.radius + 1.25) {
-      const k = 1 - Math.exp(-dt * 5);
-      p.x += (dest.x - p.x) * k;
-      p.z += (dest.z - p.z) * k;
-    }
-  }
-  const last = p.y;
   p.vy -= 24 * dt;
-  p.y += p.vy * dt;
-  if (!river) {
-    skirtTrees(r.level, p);
-    const radius = Math.max(1, Math.hypot(p.x, p.z) / r.level.radius);
-    p.x /= radius;
-    p.z /= radius;
-    p.grounded = p.y <= 0;
-    if (p.grounded) p.y = p.vy = 0;
-    return;
-  }
-  r.standing = -1;
-  p.floor = 0;
-  for (let i = 0; i < r.rafts.length; i++) {
-    const a = r.rafts[i];
-    if (distance(a, p) > a.radius + 0.12 || last < a.y - 0.04) continue;
-    p.floor = a.y;
-    if (p.y <= a.y && p.vy <= 0) {
-      r.landing = null;
-      p.y = a.y;
-      p.vy = 0;
-      r.standing = r.lastRaft = i;
-      if (i > r.progress) {
-        r.score += 100 * (i - r.progress);
-        r.progress = i;
-      }
-      if (a.flag && i > r.checkpoint) {
-        r.checkpoint = i;
-        emit('help', 'Chorągiewka! Tu wrócisz po kąpieli.');
-      }
-    }
-  }
-  p.grounded = r.standing >= 0;
-  if (p.y < -0.32) {
-    emit('splash', null, p);
-    hurt(r, emit, 'Plusk! −1 ♥');
-    const a = r.rafts[r.checkpoint];
-    Object.assign(p, { x: a.x, y: a.y, z: a.z, vy: 0, floor: a.y, grounded: true, speed: 0 });
-    r.standing = r.lastRaft = r.checkpoint;
-    r.landing = null;
-    r.dash = r.jumpBuffer = 0;
-  }
+  p.y = Math.max(0, p.y + p.vy * dt);
+  skirtTrees(r.level, p);
+  p.grounded = p.y === 0;
+  if (p.grounded) p.vy = 0;
 }
 
 function tickAdventure(r, input, dt, emit) {
@@ -503,27 +676,36 @@ function tickAdventure(r, input, dt, emit) {
     r.result = 'time';
     return;
   }
-  if (input.dash && !r.cooldown) {
-    r.dash = 0.28;
-    r.cooldown = 1.7;
+  if (input.dash && !r.cooldown && r.level.mode !== 'flight') {
+    r.dash = r.islands ? 0.46 : 0.28;
+    r.cooldown = r.islands ? 0.85 : 1.7;
     emit('dash');
   }
   if (r.level.mode === 'flight') fly(r, input, dt, emit);
+  else if (r.islands) hopIslands(r, input, dt, emit);
   else {
     moveOutdoor(r, input, dt, emit);
-    if (r.level.mode === 'spray') spray(r, input, dt, emit);
+    spray(r, input, dt, emit);
   }
+  input.lane = 0;
+  input.duck = false;
   input.dash = input.jump = input.tap = false;
   input.drag = 0;
   for (const a of r.level.pads) {
     if (!r.feathers.includes(a) && distance(r.player, a) < 1.33 && Math.abs(r.player.y + 0.8 - a.y) < 1.6) {
       r.feathers.push(a);
       r.score += 400;
-      r.left += 5;
-      emit('feather', 'Złote piórko! +5 s');
+      if (r.rows) {
+        const heal = r.hearts < 3;
+        if (heal) r.hearts++;
+        emit('feather', heal ? 'Złote piórko! +1 ♥' : 'Złote piórko! +400 pkt');
+      } else {
+        r.left += 5;
+        emit('feather', 'Złote piórko! +5 s');
+      }
     }
   }
-  if (r.result === 'won' || (!r.result && !r.pose && r.progress === r.level.total)) finishAdventure(r, emit);
+  if (r.result === 'won' || (r.islands && !r.result && r.progress === r.level.total)) finishAdventure(r, emit);
 }
 
 function finishAdventure(r, emit) {

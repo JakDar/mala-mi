@@ -62,6 +62,7 @@ function start(T) {
           v.best = save.records[i].best | 0;
           v.stars = save.records[i].stars & 7;
           v.fastest = Number(save.records[i].fastest) || 0;
+          if (chapters[i].mode === 'river') v.wedding = save.records[i].wedding === true;
         });
         // Saves made when the observatory was the finale already record the winning time.
         if (unlocked === 3 && records[3].fastest > 0) unlocked = selected = 4;
@@ -69,7 +70,7 @@ function start(T) {
     } catch {}
   }
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const input = { forward: 0, turn: 0, drag: 0, jump: false, lift: false, dash: false, sneak: false };
+  const input = { forward: 0, turn: 0, drag: 0, jump: false, dash: false, sneak: false };
   const keys = new Set();
   const pointer = new T.Vector2();
   const ray = new T.Raycaster();
@@ -78,18 +79,18 @@ function start(T) {
   let autoFire = mobile;
   let stick = null,
     drag = null,
-    lifting = null,
     sneaking = null;
   function resetInput() {
     keys.clear();
     stick = null;
     shooting = null;
     havePointer = false;
-    input.fire = input.tap = false;
+    input.fire = input.tap = input.duck = false;
+    input.lane = 0;
     input.aimX = input.aimZ = undefined;
     drag = null;
-    lifting = sneaking = null;
-    Object.assign(input, { forward: 0, turn: 0, drag: 0, jump: false, lift: false, dash: false, sneak: false });
+    sneaking = null;
+    Object.assign(input, { forward: 0, turn: 0, drag: 0, jump: false, dash: false, sneak: false });
     $('thumb').style.transform = '';
   }
   function tone(freq, delay = 0, duration = 0.17, volume = 0.05, type = 'sine') {
@@ -155,6 +156,7 @@ function start(T) {
       });
     }
     hallBack = 4.55;
+    if (salon.mode === 'river') $('weddingPhoto').src = 'assets/slub.webp';
     instructions();
     prepareMarkers();
     photos = [];
@@ -179,13 +181,27 @@ function start(T) {
     $('hud').classList.toggle('forest', salon.mode === 'spray');
     const flight = salon.mode === 'flight',
       spray = salon.mode === 'spray';
+    $('hud').classList.toggle('sky', flight);
+    $('hud').classList.toggle('river', salon.mode === 'river');
+    $('pad').hidden = flight;
+    $('lanes').hidden = !flight;
     const buttons = mobile
-      ? { sneak: '„Cicho”', dash: '„Zryw”', spray: 'Mi sama celuje i strzela.', lift: '„Wzlot”', jump: '„Skok”' }
+      ? {
+          sneak: '„Cicho”',
+          dash: '„Zryw”',
+          spray: 'Mi sama celuje i strzela.',
+          leap: 'Przesuń palcem w górę.',
+          slide: 'Przesuń palcem w dół.',
+          spin: '„Piruet”',
+          jump: '„Skok”',
+        }
       : {
           sneak: 'Shift',
           dash: 'E',
           spray: 'Celuj myszką i przytrzymaj lewy przycisk.',
-          lift: 'spację',
+          leap: 'Skocz spacją lub strzałką ↑.',
+          slide: 'Naciśnij ↓ lub S.',
+          spin: 'E',
           jump: 'spację',
         };
     $('guide').replaceChildren(
@@ -196,12 +212,14 @@ function start(T) {
       })
     );
     desktopKeys.innerHTML = salon.mode
-      ? (salon.hint + '    E · zryw    P · pauza').replaceAll('    ', '  |  ')
+      ? (salon.hint + (spray ? '    E · zryw' : '') + '    P · pauza').replaceAll('    ', '  |  ')
       : normalKeys[0];
     touchKeys.innerHTML = salon.touch?.replace(/ {2,}/g, '  |  ') || normalKeys[1];
     $('sneak').hidden = !!salon.mode;
-    $('jump').querySelector('small').textContent = flight ? 'Wzlot' : 'Skok';
-    $('jump').setAttribute('aria-label', flight ? 'Wzlot' : 'Skok');
+    const dash = flight ? 'Ślizg' : spray || !salon.mode ? 'Zryw' : 'Piruet';
+    $('dash').firstChild.textContent = flight ? '↓' : salon.mode === 'river' ? '↻' : '»';
+    $('dash').setAttribute('aria-label', dash);
+    $('dash').querySelector('small').textContent = dash;
     $('map').hidden = !!salon.mode && !spray;
   }
   function counter() {
@@ -211,7 +229,20 @@ function start(T) {
     return r.progress + '/' + salon.total;
   }
   const objectives = ['Bez straty ♥', '3 piórka', 'Do'];
+  function showWedding(stats) {
+    $('menu').hidden = true;
+    $('wedding').hidden = false;
+    $('weddingStats').textContent = stats;
+    $('return').focus({ preventScroll: true });
+  }
+  $('return').onclick = () => {
+    $('wedding').hidden = true;
+    $('menu').hidden = false;
+    $('play').focus({ preventScroll: true });
+  };
+  $('keepsake').onclick = () => showWedding('Wianek i obie obrączki · ' + records[selected].best + ' pkt');
   function menu(next) {
+    $('wedding').hidden = true;
     mode = next;
     resetInput();
     const ended = mode === 'end',
@@ -232,6 +263,7 @@ function start(T) {
     if (ended) {
       record.best = Math.max(record.best, r.score);
       if (won) {
+        if (r.islands) record.wedding = true;
         record.fastest = Math.min(r.elapsed, record.fastest || Infinity);
         unlocked = Math.max(unlocked, Math.min(chapters.length - 1, selected + 1));
         badges(r).forEach((ok, i) => {
@@ -244,6 +276,7 @@ function start(T) {
     }
     const more = won && selected < chapters.length - 1;
     $('chapters').hidden = paused;
+    $('keepsake').hidden = paused || !r.islands || !record.wedding;
     stageButtons.forEach((b, i) => {
       b.disabled = i > unlocked;
       b.setAttribute('aria-pressed', i === selected);
@@ -260,11 +293,13 @@ function start(T) {
           ? salon.success || 'Komplet fotek!'
           : r.result === 'time'
             ? 'Czas minął!'
-            : salon.failure || 'Pora na naleśniki!';
+            : r.rows && r.hearts
+              ? 'Zabrakło kwiatów!'
+              : salon.failure || 'Pora na naleśniki!';
     $('intro').textContent =
       ended || paused
         ? counter() +
-          (r.dresses ? ' zdjęć  ·  ' : '  ·  ') +
+          (r.dresses ? ' zdjęć  ·  ' : r.rows ? ' kwiatów · ' : ' obrączki · ') +
           r.score +
           ' pkt' +
           (won ? ' · ' + r.elapsed.toFixed(1).replace('.', ',') + ' s' : '') +
@@ -276,11 +311,7 @@ function start(T) {
       .map(
         (name, i) =>
           ((won ? badges(r)[i] : record.stars & (1 << i)) ? '★ ' : '☆ ') +
-          (i === 0 && salon.mode === 'flight'
-            ? 'Bez pudła'
-            : i === 0 && salon.mode === 'spray'
-              ? 'Bez plam i strat ♥'
-              : name) +
+          (i === 0 && salon.mode === 'spray' ? 'Bez plam i strat ♥' : name) +
           (i === 2 ? ' ' + salon.target + ' s' : '')
       )
       .join('  ·  ');
@@ -303,6 +334,18 @@ function start(T) {
           ' pkt' +
           (record.fastest ? ' · ' + record.fastest.toFixed(1).replace('.', ',') + ' s' : '')
         : '';
+    if (won && r.islands) {
+      showWedding(
+        'Obrączki 2/2 · ' +
+          badges(r)
+            .map((b) => (b ? '★' : '☆'))
+            .join('') +
+          ' · ' +
+          r.score +
+          ' pkt'
+      );
+      [523, 659, 784, 1047, 987, 784, 1047].forEach((f, i) => tone(f, i * 0.14, 0.38));
+    }
   }
   function play(retry = false) {
     if (!retry && mode === 'end' && r.result === 'won' && selected < chapters.length - 1) {
@@ -340,10 +383,17 @@ function start(T) {
     }
     if (mode !== 'run') return;
     keys.add(e.code);
+    if (r.rows) {
+      if (['KeyD', 'ArrowRight'].includes(e.code)) input.lane = 1;
+      if (['KeyA', 'ArrowLeft'].includes(e.code)) input.lane = -1;
+      if (['KeyW', 'ArrowUp'].includes(e.code)) input.jump = true;
+      if (['KeyS', 'ArrowDown'].includes(e.code)) input.duck = true;
+    }
     if (e.code === 'Space') {
       e.preventDefault();
       input.jump = true;
     }
+    if (r.islands && e.code === 'KeyR') r.cameraYaw = 0;
     if (e.code === 'KeyE' || e.code === 'KeyX') input.dash = true;
     if (e.code === 'KeyM') $('sound').click();
   });
@@ -369,10 +419,13 @@ function start(T) {
   };
   $('jump').onpointerdown = (e) => {
     e.currentTarget.setPointerCapture(e.pointerId);
-    lifting = e.pointerId;
     input.jump = true;
   };
-  $('dash').onpointerdown = () => (input.dash = true);
+  $('dash').onpointerdown = () => {
+    if (r.rows) input.duck = true;
+    else input.dash = true;
+  };
+  Array.from($('lanes').children).forEach((b, i) => (b.onpointerdown = () => (input.lane = i ? 1 : -1)));
   function pointAt(e) {
     pointer.set((2 * e.clientX) / innerWidth - 1, 1 - (2 * e.clientY) / innerHeight);
     havePointer = true;
@@ -389,7 +442,7 @@ function start(T) {
       return;
     }
     canvas.setPointerCapture(e.pointerId);
-    drag = { id: e.pointerId, x: e.clientX };
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
   };
   addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'touch') autoFire = true;
@@ -404,6 +457,16 @@ function start(T) {
       pointAt(e);
     if (stick?.id === e.pointerId) stickMove(e);
     if (drag?.id === e.pointerId) {
+      if (r.rows) {
+        const dx = e.clientX - drag.x,
+          dy = e.clientY - drag.y;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < 21) return;
+        if (Math.abs(dx) > Math.abs(dy)) input.lane = Math.sign(dx);
+        else if (dy < 0) input.jump = true;
+        else input.duck = true;
+        drag = null;
+        return;
+      }
       input.drag += (e.clientX - drag.x) * 0.007;
       drag.x = e.clientX;
     }
@@ -415,7 +478,6 @@ function start(T) {
       $('thumb').style.transform = '';
     }
     if (drag?.id === e.pointerId) drag = null;
-    if (lifting === e.pointerId) lifting = null;
     if (sneaking === e.pointerId) sneaking = null;
   }
   addEventListener('pointerup', release);
@@ -424,7 +486,7 @@ function start(T) {
     const down = (a, b) => Number(keys.has(a) || keys.has(b));
     input.forward = stick ? -stick.y : down('KeyW', 'ArrowUp') - down('KeyS', 'ArrowDown');
     input.turn = stick ? stick.x : down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft');
-    input.lift = lifting !== null || keys.has('Space') || (salon.mode === 'flight' && keys.has('ArrowUp'));
+
     input.sneak = sneaking !== null || !!down('ShiftLeft', 'ShiftRight');
     if (salon.mode === 'spray') {
       input.fire = shooting !== null;
@@ -452,8 +514,8 @@ function start(T) {
       const index = cursor++ % bits.length;
       Object.assign(bits[index], {
         life: 0.5 + Math.random() * 0.55,
-        x: at.x,
-        y: (at.y || 0) + 0.45 + Math.random(),
+        x: at.x + (r.rows ? ribbonX(at.z) : 0),
+        y: (at.y || 0) + (r.rows ? ribbonY(at.z) + 1 : 0) + 0.45 + Math.random(),
         z: at.z,
         dx: Math.random() * 6 - 3,
         dy: Math.random() * 5 + 1,
@@ -495,10 +557,9 @@ function start(T) {
       burst(17, at);
       tone(730, 0, 0.12, 0.038);
     }
-    if (type === 'ring') {
-      tone(659);
-      tone(987, 0.07);
-      burst(28);
+    if (type === 'petal') {
+      tone(523 * 2 ** ([0, 4, 7, 9, 12, 16][(r.combo - 1) % 6] / 12), 0, 0.14, 0.032);
+      burst(9);
     }
     if (text) {
       toast = 1.85;
@@ -575,7 +636,7 @@ function start(T) {
     miShadow.position.set(x, (posing ? y : p.floor) + 0.082, z);
     miShadow.scale.setScalar(airborne ? 0.73 : 1);
     if (!salon.mode) tiltFloor(miShadow, x, z, posing || Math.abs(p.floor - ground(salon, x, z)) < 0.1);
-    step += dt * p.speed * 1.95;
+    step += dt * (r.rows ? 5 : p.speed * 1.95);
     const stride = Math.sin(step) * running;
     mi.legL.rotation.x = stride * 0.93;
     mi.legR.rotation.x = -stride * 0.93;
@@ -656,15 +717,16 @@ function start(T) {
     mama.head.rotation.z = 0.065 * Math.sin(time * (r.chase ? 7 : 2));
     mama.blink(time, tracking, !!r.distraction);
   }
+  const islandAim = new T.Vector3();
   function view(dt) {
     const p = r.player;
     const portrait = innerWidth <= 620 && innerWidth < innerHeight;
     const posing = mode === 'title' || mode === 'end';
     camera.clearViewOffset();
     if (posing) {
-      camera.fov = portrait ? 56 : 32;
+      camera.fov = r.rows ? (portrait ? 67 : 44) : portrait ? 56 : 32;
       camera.position.set(2.26, salon.start.y + 1.61, salon.start.z + (portrait ? 4.95 : 4.08));
-      camera.lookAt(0, salon.start.y + 1, salon.start.z);
+      camera.lookAt(0, salon.start.y + (r.rows ? 1.41 : 1), salon.start.z);
       camera.setViewOffset(
         innerWidth,
         innerHeight,
@@ -673,41 +735,65 @@ function start(T) {
         innerWidth,
         innerHeight
       );
-    } else if (salon.mode) {
-      const flight = salon.mode === 'flight',
-        spray = salon.mode === 'spray';
-      let back = spray ? (portrait ? 10.1 : 8.9) : flight ? 7 : portrait ? 6.6 : 5.6;
-      let height = spray ? (portrait ? 14.3 : 12.6) : flight ? 2.45 : 5.6;
-      if (spray) {
-        // Pitch up over a nearby crown or the back of the mirror, at constant viewing distance.
-        let tilt = 0;
-        for (const o of salon.obstacles) {
-          if (o.z < p.z - 1 || o.z > p.z + 7) continue;
-          const across = clamp(1 - (Math.abs(o.x - p.x) - o.radius) / 2.5, 0, 1);
-          const along = Math.min(1, (7 - o.z + p.z) / 4.2, (o.z - p.z + 1) / 2.6);
-          tilt = Math.max(tilt, across * along);
-        }
-        cameraRise += (tilt - cameraRise) * (1 - Math.exp(-dt * 16));
-        const range = Math.hypot(back, height);
-        back *= 1 - 0.81 * cameraRise;
-        height = Math.sqrt(range ** 2 - back ** 2);
+    } else if (r.rows) {
+      const lean = clamp(r.lane * salon.spacing - p.x, -1, 1);
+      const y = ribbonY(p.z) + p.y * 0.28;
+      const back = portrait ? 8.65 : 6.42;
+      const x = p.x * (portrait ? 0.72 : 0.47);
+      camera.position.set(ribbonX(p.z + back) + x, y + (portrait ? 5.3 : 4.65), p.z + back);
+      camera.lookAt(ribbonX(p.z - 13) + x * 0.6, ribbonY(p.z - 9) + 0.36, p.z - 13);
+      camera.fov +=
+        ((portrait ? 76 : 60) + (reduce ? 0 : (p.speed - 24) * 0.47) - camera.fov) * (1 - Math.exp(-7 * dt));
+      if (!reduce) camera.rotateZ(-lean * 0.031);
+    } else if (r.islands) {
+      const a = nextIsland(r);
+      const side = Math.sin(r.cameraYaw),
+        back = Math.cos(r.cameraYaw);
+      const dx = a.x - p.x,
+        dz = a.z - p.z;
+      const fork = r.lastIsland === salon.fork && !r.rings.length && Math.abs(p.x) < 1.9;
+      const across = Math.abs(dx * back + dz * side);
+      const behind = Math.max(0, dz * back - dx * side);
+      const base = r.islands[r.lastIsland].y;
+      const y = Math.max(0, base + (p.y - base) * (p.y < base ? 0.82 : 0.48));
+      // Frame both ends of a lateral jump, including bends towards the viewer.
+      const k = r.elapsed <= 0.101 || r.safe > 1.3 ? 1 : 1 - Math.exp(-dt * 7);
+      const wide = portrait ? clamp((across - 3) / 7, 0, 1) : 0;
+      const climb = clamp(a.y - y, 0, 5);
+      const range = 1 + wide * 0.65 + Math.min(1, behind / 6) * 0.31 + (portrait ? 0.036 : 0.09) * climb;
+      islandAim.x += ((fork ? 0 : clamp(dx, -10, 10) * 0.42) - islandAim.x) * k;
+      islandAim.y += (y + climb * 0.42 - islandAim.y) * k;
+      islandAim.z += (clamp(dz, -8, 7) * 0.36 - islandAim.z) * k;
+      cameraLead += (range - cameraLead) * k;
+      const x = p.x + islandAim.x,
+        z = p.z + islandAim.z;
+      camera.position.set(
+        x - side * 8.15 * cameraLead,
+        islandAim.y + (portrait ? 8.7 : 7.7) * cameraLead,
+        z + back * 8.15 * cameraLead
+      );
+      camera.lookAt(x, islandAim.y + 0.53, z);
+      camera.fov += ((portrait ? 79 : 61) - camera.fov) * k;
+    } else if (salon.mode === 'spray') {
+      let back = portrait ? 10.1 : 8.9,
+        height = portrait ? 14.3 : 12.6;
+      // Pitch up over a nearby crown or the back of the mirror, at constant viewing distance.
+      let tilt = 0;
+      for (const o of salon.obstacles) {
+        if (o.z < p.z - 1 || o.z > p.z + 7) continue;
+        const across = clamp(1 - (Math.abs(o.x - p.x) - o.radius) / 2.5, 0, 1);
+        const along = Math.min(1, (7 - o.z + p.z) / 4.2, (o.z - p.z + 1) / 2.6);
+        tilt = Math.max(tilt, across * along);
       }
-      const focus = flight ? p.y : spray ? p.y * 0.43 : 1.4 + (p.y - 1.4) * 0.52;
+      cameraRise += (tilt - cameraRise) * (1 - Math.exp(-dt * 16));
+      const range = Math.hypot(back, height);
+      back *= 1 - 0.81 * cameraRise;
+      height = Math.sqrt(range ** 2 - back ** 2);
+      const focus = p.y * 0.43;
       const fov = (portrait ? 77 : 62) + (reduce ? 0 : r.dash ? 10 : 0);
       camera.fov += (fov - camera.fov) * (1 - Math.exp(-8 * dt));
-      const dest = r.rafts && nextRaft(r);
-      const ahead = portrait && dest ? (dest.x - p.x) * 0.31 : 0;
-      const rise = flight ? clamp((salon.gates[r.gate].y - p.y - 0.8) * 0.21, -1.45, 1.45) : 0;
-      const follow = 1 - Math.exp(-7 * dt);
-      cameraLead += (ahead - cameraLead) * follow;
-      if (flight) cameraRise += (rise - cameraRise) * follow;
       camera.position.set(p.x, focus + height, p.z + back);
-      camera.lookAt(
-        p.x + cameraLead,
-        focus + (flight ? 1.55 + cameraRise : spray || portrait ? 0 : 0.87),
-        p.z - (spray ? 1.28 : flight ? 7 : 4.7)
-      );
-      if (!reduce && flight) camera.rotateZ(-input.turn * 0.042);
+      camera.lookAt(p.x, focus, p.z - 1.28);
     } else {
       const kx = -Math.sin(p.yaw),
         kz = Math.cos(p.yaw);
@@ -859,24 +945,46 @@ function start(T) {
         ? 'Dolewka · ' + r.reload.toFixed(1) + ' s'
         : (autoFire ? 'Auto · ' : '') + 'Woda ' + r.water + '/' + salon.tank;
     } else if (salon.mode === 'flight') {
-      target = salon.gates[r.gate];
-      const rise = target.y - p.y - 0.8;
-      title =
-        (Math.abs(rise) < 1.9 ? 'Prosto' : rise > 0 ? 'W górę' : 'W dół') + ' · ' + Math.ceil(p.z - target.z) + ' m';
-      $('status').textContent = 'Wianek ' + (r.gate + 1) + ' z ' + salon.total;
+      const next = r.rows[r.row + (r.flower === 2 ? 1 : 0)];
+      title = r.progress >= salon.required ? 'Wianek gotowy!' : '✿ ' + r.progress + ' / ' + salon.required;
+      if (next && p.z - next.z < p.speed * 0.76) {
+        if (next.lane !== r.lane) title = (r.lane > next.lane ? '←' : '→') + ' Po kwiaty';
+        else if (next.action && p.z - next.z < p.speed * 0.66) title = next.action === 'cake' ? '↑ Skok!' : '↓ Ślizg!';
+      }
+      $('status').textContent = Math.round(3.6 * p.speed) + ' km/h · seria ' + r.combo;
     } else {
-      target = nextRaft(r);
-      title =
-        (target.flag ? 'Do flagi' : target.moving ? 'Na lilię' : 'Na tratwę') +
-        ' · ' +
-        Math.ceil(distance(p, target)) +
-        ' m';
-      $('status').textContent = 'Do latarni · ' + Math.max(0, Math.ceil(p.z - r.rafts.at(-1).z)) + ' m';
+      target = nextIsland(r);
+      const onFork = r.lastIsland === salon.fork && !r.rings.length;
+      title = onFork
+        ? '← Wodospad · Latarnia →'
+        : (target.ring
+            ? 'Obrączka'
+            : target.guard
+              ? 'Piruet'
+              : target.kind === 'spring'
+                ? 'Muchomor'
+                : target.flag
+                  ? 'Flaga'
+                  : target.kind === 'lift'
+                    ? 'Winda'
+                    : 'Skok') +
+          ' · ' +
+          Math.ceil(distance(p, target)) +
+          ' m';
+      if (onFork) target = null;
+      $('status').textContent = r.rings.length
+        ? r.rings[0] === 1
+          ? 'Pod wodospad'
+          : 'Do latarni'
+        : r.jumps === 1
+          ? 'Skocz drugi raz!'
+          : 'Znajdź obie obrączki';
     }
     $('arrow').hidden = !target;
-    $('arrow').style.transform = 'rotate(' + (target ? bearing(p, target) : 0) + 'rad)';
+    $('arrow').style.transform = 'rotate(' + (target ? bearing(p, target) - (r.cameraYaw || 0) : 0) + 'rad)';
     $('goal').textContent = title;
-    $('hint').textContent = salon.hint + '    E · ' + (r.cooldown ? r.cooldown.toFixed(1) + ' s' : 'zryw');
+    $('hint').textContent =
+      salon.hint + (r.water !== undefined ? '    E · ' + (r.cooldown ? r.cooldown.toFixed(1) + ' s' : 'zryw') : '');
   }
   function salonHud(p, danger) {
     const options = targets(r);
@@ -987,16 +1095,19 @@ function start(T) {
       (salon.mode ? '' : selected + 1 + '/' + chapters.length + ' · ' + salon.name + ' · ') +
       r.feathers.length +
       '/3 ★';
-    $('hearts').textContent =
-      salon.mode === 'flight' ? '× ' + r.hits + '/' + (salon.total - salon.required) : '♥'.repeat(r.hearts);
+    $('hearts').textContent = '♥'.repeat(r.hearts);
     $('score').textContent = r.score + ' pkt';
     $('count').textContent = counter();
     const t = Math.ceil(r.left);
-    $('clock').textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
-    $('clock').style.color = t <= 10 ? '#ff8b89' : '';
+    $('clock').textContent = r.rows
+      ? Math.ceil(salon.length + p.z) + ' m'
+      : Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+    $('clock').style.color = !r.rows && t <= 10 ? '#ff8b89' : '';
     const danger = r.chase && !r.hidden && !r.safe;
     $('status').style.background = danger ? '#bd1e3c' : '#341828db';
-    $('dash').querySelector('small').textContent = r.cooldown ? r.cooldown.toFixed(1) + ' s' : 'Zryw';
+    $('dash').querySelector('small').textContent = r.cooldown
+      ? r.cooldown.toFixed(1) + ' s'
+      : $('dash').getAttribute('aria-label');
     $('dash').style.opacity = r.cooldown ? 0.55 : 1;
     $('sneak').classList.toggle('active', !!r.sneak);
     $('polaroid').hidden = !r.pose;
@@ -1027,7 +1138,11 @@ function start(T) {
       $('toast').hidden = false;
       $('toast').textContent = 'Migotka szepcze „Ciii… bo spłoszysz!”';
     }
-    $('speed').style.opacity = reduce ? 0 : clamp((Math.abs(p.speed) - 6) * 0.05, 0, 0.7);
+    $('speed').style.opacity = reduce
+      ? 0
+      : r.rows
+        ? 0.2 + 0.022 * (p.speed - 24)
+        : clamp((Math.abs(p.speed) - 6) * 0.05, 0, 0.7);
     $('flash').style.opacity = reduce ? 0 : flash;
     $('arrow').hidden = false;
     if (salon.mode) outdoorHud(p);
@@ -1064,7 +1179,7 @@ function start(T) {
   menu('title');
   $('loading').hidden = true;
   function frame(now) {
-    if (mode === 'pause' && now - previous < 200) {
+    if (!$('wedding').hidden || (mode === 'pause' && now - previous < 200)) {
       requestAnimationFrame(frame);
       return;
     }

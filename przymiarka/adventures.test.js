@@ -4,8 +4,8 @@ import { runInNewContext } from 'node:vm';
 const source = await Promise.all(
   ['adventures', 'round'].map((name) => Bun.file(import.meta.dir + '/' + name + '.js').text())
 );
-const { makeLevel, newRound, tick, clamp, badges } = runInNewContext(
-  source.join('\n') + '\n({makeLevel,newRound,tick,clamp,badges})'
+const { makeLevel, newRound, tick, nextIsland, badges } = runInNewContext(
+  source.join('\n') + '\n({makeLevel,newRound,tick,nextIsland,badges})'
 );
 const start = (i) => newRound(makeLevel(i), () => 0.5);
 function input(r, keys = {}, frames = 5) {
@@ -156,112 +156,22 @@ test('a full forest run needs six different clean photos, with touch aiming or m
   }
 });
 
-test('bubble flies through a complete slalom with steering, lift and descent', () => {
-  const r = start(5);
-  while (!r.result && r.elapsed < 100) {
-    const g = r.level.gates[r.gate],
-      p = r.player;
-    input(r, { turn: clamp((g.x - p.x) * 0.6, -1, 1), lift: g.y > p.y + 0.8 + p.vy * 0.23 });
-  }
-  expect(r.result).toBe('won');
-  expect(r.progress).toBe(r.level.total);
-  expect(badges(r)[0]).toBeTrue();
-});
-test('missing hoops without steering cannot win', () => {
-  const r = start(5);
-  input(r, {}, 8500);
-  expect(r.result).toBe('lost');
-});
-test('a fall costs a heart and returns Mi to the latest flag', () => {
-  const r = start(6);
-  input(r, { turn: 1 }, 150);
-  expect(r.hearts).toBe(2);
-  expect(r.player.grounded).toBeTrue();
-  expect(r.checkpoint).toBe(0);
-});
-
-test('a late jump off a flag still aims at the immediately following raft', () => {
-  const r = start(6);
-  while (r.standing === 0 && !r.result) input(r, { forward: 1 }, 1);
-  input(r, { forward: 1 }, 8);
-  input(r, { forward: 1, jump: true }, 1);
-  expect(r.landing).toBe(r.rafts[1]);
-});
-
-test('lilies keep moving smoothly through the respawn delay', () => {
-  const r = start(6);
-  while (!r.hits && !r.result) input(r, { turn: 1 }, 1);
-  const lily = r.rafts.find((a) => a.moving);
-  for (let i = 0; i < 75; i++) {
-    const before = lily.x;
-    input(r, {}, 1);
-    expect(Math.abs(lily.x - before)).toBeLessThan(0.03);
-  }
-});
-test('cross the moving rafts with directional inputs and jumps', () => {
-  const r = start(6);
-  while (!r.result && r.elapsed < 130) {
-    const p = r.player,
-      dest = r.rafts[r.progress + 1];
-    const dx = dest.x - p.x,
-      dz = p.z - dest.z;
-    input(r, { turn: clamp(dx * 0.8, -1, 1), forward: clamp(dz * 0.8, -1, 1), jump: p.grounded && dz < 7.8 });
-  }
-  expect(r.result).toBe('won');
-  expect(r.hits).toBe(0);
-  expect(r.checkpoint).toBeGreaterThan(0);
-});
-
-test('exactly six misses still win the flight, seven end it immediately', () => {
-  for (const misses of [6, 7]) {
-    const r = start(5);
-    while (!r.result && r.elapsed < 85) {
-      const g = r.level.gates[r.gate];
-      r.player.x = g.x + (r.gate < misses ? 4 : 0);
-      r.player.y = g.y - 0.8;
-      r.player.z = g.z + 0.01;
-      input(r, {}, 1);
-    }
-    expect(r.result).toBe(misses === 6 ? 'won' : 'lost');
-    expect(r.hits).toBe(misses);
-    expect(badges(r)[0]).toBeFalse();
-  }
-});
-
-test('each feather gives time and points once, and retries reset collection', () => {
+test('each feather gives points once, plus health on the rocket or time elsewhere', () => {
   for (const index of [4, 5, 6]) {
     const r = start(index);
     const pad = r.level.pads[0];
-    Object.assign(r.player, { x: pad.x, y: pad.y - 0.8, z: pad.z + 0.25 });
+    Object.assign(r.player, { x: pad.x, y: pad.y - 0.8, z: pad.z + 0.25, grounded: false });
+    r.hearts = 2;
+    if (r.rows) r.row = r.rows.findIndex((a) => a.z === pad.z);
     input(r, {}, 2);
     expect(r.feathers).toEqual([pad]);
-    expect(r.left).toBeCloseTo(r.level.seconds + 4.98, 3);
+    expect(r.left).toBeCloseTo(r.level.seconds + (r.rows ? 0 : 5) - 0.02, 3);
+    expect(r.hearts).toBe(r.rows ? 3 : 2);
     const score = r.score;
     input(r, {}, 1);
     expect(r.score).toBe(score);
     expect(newRound(r.level).feathers).toEqual([]);
   }
-});
-
-test('a moving lily carries Mi and never moves the starting layout on retry', () => {
-  const r = start(6);
-  const i = r.rafts.findIndex((a) => a.moving);
-  const x = r.level.rafts[i].x;
-  r.standing = i;
-  Object.assign(r.player, r.rafts[i]);
-  input(r, {}, 95);
-  expect(r.player.x).toBeCloseTo(r.rafts[i].x);
-  expect(r.rafts[i].x).not.toBeCloseTo(x);
-  expect(newRound(r.level).rafts[i].x).toBe(x);
-});
-
-test('holding jump chains landings, but steering is needed to reach the lighthouse', () => {
-  const r = start(6);
-  input(r, { forward: 1, lift: true }, 5000);
-  expect(r.progress).toBeGreaterThanOrEqual(6);
-  expect(r.result).toBe('lost');
-  expect(r.standing).toBe(r.checkpoint);
-  expect(r.checkpoint).toBeGreaterThan(0);
 });
 
 test('pressing dash and a direction together uses the current direction', () => {
@@ -270,4 +180,186 @@ test('pressing dash and a direction together uses the current direction', () => 
   input(r, { turn: 1, dash: true }, 12);
   expect(r.player.x).toBeGreaterThan(1.9);
   expect(r.player.z).toBeCloseTo(z);
+});
+
+test('one swipe changes one lane and each edge stops the rocket', () => {
+  const r = start(5);
+  for (const [lane, expected] of [
+    [1, 1],
+    [1, 1],
+    [-1, 0],
+    [-1, -1],
+    [-1, -1],
+  ]) {
+    input(r, { lane }, 22);
+    expect(r.lane).toBe(expected);
+    expect(r.player.x).toBeCloseTo(expected * r.level.spacing);
+  }
+  expect(-r.player.z).toBeGreaterThan(24);
+});
+
+test('the ribbon course can be mastered with lane changes, jumps and ducks', () => {
+  for (const seed of [0.07, 0.43, 0.85]) {
+    const r = newRound(makeLevel(5), () => seed);
+    let last = -1;
+    while (!r.result && r.elapsed < 90) {
+      const row = r.rows[r.row];
+      const cmd = {};
+      if (row) {
+        cmd.lane = row.lane - r.lane;
+        if (last !== r.row && (r.player.z - row.z) / r.player.speed < 0.39) {
+          cmd.jump = row.action === 'cake';
+          cmd.duck = row.action === 'bow';
+          last = r.row;
+        }
+      }
+      input(r, cmd, 3);
+    }
+    expect(r.result).toBe('won');
+    expect(r.progress).toBeGreaterThanOrEqual(r.level.required);
+    expect(badges(r)).toEqual([true, true, true]);
+    expect(r.player.speed).toBeGreaterThan(34);
+  }
+});
+
+test('gifts, cakes and low bows cost one heart unless dodged correctly', () => {
+  for (const kind of ['gift', 'cake', 'bow']) {
+    const r = start(5);
+    r.rows[0].blocks[1] = kind;
+    input(r, {}, 195);
+    expect(r.hearts).toBe(2);
+    expect(r.combo).toBe(0);
+  }
+  const r = start(5);
+  input(r, {}, 7800);
+  expect(r.result).toBe('lost');
+});
+
+test('a finished wreath still requires crossing the line, a shortfall loses', () => {
+  for (const n of [107, 108, 177]) {
+    const r = start(5);
+    r.progress = n;
+    r.row = r.rows.length;
+    input(r);
+    expect(r.result).toBeUndefined();
+    r.player.z = -r.level.length + 0.1;
+    input(r);
+    expect(r.result).toBe(n >= 108 ? 'won' : 'lost');
+  }
+});
+
+test('a midair second jump works once, with a short grace period off edges', () => {
+  const r = start(6);
+  input(r, { forward: 1 }, 46);
+  expect(r.player.grounded).toBeFalse();
+  input(r, { jump: true }, 28);
+  expect(r.player.y).toBeGreaterThan(r.level.start.y + 1);
+  input(r, { jump: true }, 24);
+  expect(r.player.y).toBeGreaterThan(r.level.start.y + 3);
+  const vy = r.player.vy;
+  input(r, { jump: true }, 1);
+  expect(r.player.vy).toBeLessThan(vy);
+});
+
+test('pirouettes repel the island patrol and contact without one costs a heart', () => {
+  for (const dash of [false, true]) {
+    const r = start(6);
+    const guard = r.guards[0];
+    const a = r.islands[guard.island];
+    Object.assign(r.player, { x: a.x, y: a.y, z: a.z });
+    r.standing = a.id;
+    input(r, { dash });
+    expect(r.hearts).toBe(dash ? 3 : 2);
+    expect(guard.out > 0).toBe(dash);
+  }
+});
+
+test('the first ring returns to the fork, survives falls, and cannot count twice', () => {
+  const r = start(6);
+  const land = (a) => {
+    Object.assign(r.player, { x: a.x, z: a.z, y: a.y + 0.01, vy: -2, grounded: false });
+    input(r, {}, 2);
+  };
+  const goals = r.islands.filter((a) => a.ring);
+  expect(goals).toHaveLength(2);
+  land(goals[1]);
+  expect(r.progress).toBe(1);
+  expect(r.standing).toBe(r.level.fork);
+  expect(nextIsland(r).branch).toBe(goals[0].branch);
+  input(r, {}, 60);
+  Object.assign(r.player, { y: -1, grounded: false });
+  input(r);
+  expect(r.hearts).toBe(2);
+  expect(r.standing).toBe(r.level.fork);
+  input(r, {}, 80);
+  land(goals[1]);
+  expect(r.progress).toBe(1);
+  input(r, {}, 60);
+  land(goals[0]);
+  expect(r.result).toBe('won');
+  expect(newRound(r.level).rings).toEqual([]);
+});
+
+test('both routes are playable in either order with running, jumping and a spin', () => {
+  for (const first of [-1, 1]) {
+    const r = start(6);
+    let last = -1,
+      from = 0;
+    while (!r.result && r.elapsed < 110) {
+      const p = r.player;
+      const a = r.islands[r.lastIsland];
+      if (last !== a.id) {
+        last = a.id;
+        from = r.elapsed;
+      }
+      const atFork = a.id === r.level.fork && !r.rings.length;
+      const dest = atFork ? r.islands[a.next[first > 0 ? 1 : 0]] : nextIsland(r);
+      const dx = dest.x - p.x,
+        dz = p.z - dest.z,
+        len = Math.hypot(dx, dz);
+      input(r, {
+        turn: dx / Math.max(0.8, len),
+        forward: dz / Math.max(0.8, len),
+        jump: (p.grounded && !a.ring && r.elapsed - from > 0.19 && r.safe <= 1.3) || (r.jumps === 1 && p.vy < 0.38),
+        dash: (dest.guard && len < 4.2) || (a.guard && !r.guards.find((g) => g.island === a.id).out),
+      });
+    }
+    expect(r.result).toBe('won');
+    expect(r.rings).toEqual([first, -first]);
+    expect(badges(r)).toEqual([true, true, true]);
+    expect(r.guards.every((g) => g.out)).toBeTrue();
+  }
+});
+
+test('flags heal once, and a fall goes back to the latest flag without moving the layout', () => {
+  const r = start(6);
+  const a = r.islands.find((a) => a.flag && a.branch === 1);
+  function land() {
+    Object.assign(r.player, { x: a.x, y: a.y + 0.01, z: a.z, vy: -2, grounded: false });
+    input(r);
+  }
+  r.hearts = 2;
+  land();
+  expect(r.hearts).toBe(3);
+  expect(r.checkpoint).toBe(a.id);
+  Object.assign(r.player, { x: 52, y: -1, z: -42, grounded: false });
+  input(r, {}, 80);
+  expect(r.hearts).toBe(2);
+  expect(r.standing).toBe(a.id);
+  land();
+  expect(r.hearts).toBe(2);
+  expect(r.level.islands[a.id].visited).toBeUndefined();
+});
+
+test('a moving lily carries the player and a jumping player can steer relative to the camera', () => {
+  const r = start(6);
+  const a = r.islands.find((a) => a.kind === 'lily');
+  Object.assign(r.player, { x: a.x, y: a.y, z: a.z });
+  r.standing = a.id;
+  input(r, {}, 68);
+  expect(r.player.x).toBeCloseTo(a.x);
+  expect(r.player.x).not.toBeCloseTo(r.level.islands[a.id].x);
+  input(r, { jump: true, drag: Math.PI / 2, forward: 1 }, 25);
+  expect(r.player.x).toBeGreaterThan(a.x + 1.5);
+  expect(r.player.z).toBeCloseTo(a.z);
 });
