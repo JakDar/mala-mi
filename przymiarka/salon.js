@@ -120,6 +120,104 @@ function buildSalon(T, scene, round) {
     batch(token);
     return token;
   }
+  const props = [];
+  function bridalParty() {
+    const { wardrobe, silk } = buildGowns(T, dresses, index, { texture, mesh, oval, drum, group, batch });
+    const stands = dresses.map((d, i) => {
+      const g = prop(d);
+      const forest = salon.mode === 'spray';
+      drum(g, forest ? wood : gold, 0, 0.105, 0, 1.29, 0.21);
+      if (forest) {
+        for (let j = 0; j < 9; j++) {
+          const a = (j * tau) / 9;
+          const sprig = group(g, Math.sin(a) * 1.25, 0.25, Math.cos(a) * 1.25);
+          sprig.rotation.y = a;
+          oval(sprig, green, -0.15, 0, 0, 0.23, 0.085, 0.095).rotation.z = -0.48;
+          flower(sprig, 0.09, 0.086, 0, 0.13, j % 3 ? ivory : rose);
+        }
+      }
+      drum(g, ivory, 0, 0.22, 0, 1.23, 0.08);
+      drum(g, wood, 0, 0.64, 0, 0.054, 0.78);
+      oval(g, wood, 0, 2.57, 0, 0.17, 0.22);
+      oval(g, gold, 0, 2.8, 0, 0.09);
+      batch(g);
+      const dress = wardrobe[i].clone();
+      put(g, dress, 0, 0.38, 0);
+      dress.scale.setScalar(2.22);
+      ring(g, light, 0, 0.07, 0, 1.56, 0.036).rotation.x = Math.PI / 2;
+      glow(g, 0, 2, 0, 4);
+      return { g, dress };
+    });
+    const mi = buildMi(),
+      mama = buildMamma();
+    scene.add(mi.root, mama.g);
+    mama.g.scale.setScalar(1.39);
+    mi.body.add(...wardrobe);
+    const wreath = group(mi.head);
+    for (let i = 0; i < 12; i++) {
+      const a = (i * tau) / 12;
+      const rosebud = group(wreath, 0.249 * Math.sin(a), 0.324, 0.23 * Math.cos(a) - 0.038);
+      rosebud.rotation.y = a;
+      flower(rosebud, 0, 0, 0, 0.065, i % 3 === 0 ? rose : ivory);
+    }
+    batch(wreath);
+    const tulle = texture(256, 256, (g, w, h) => {
+      g.fillStyle = '#fff9ef35';
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = '#fff9efb0';
+      for (let x = 0; x < w; x += 16)
+        for (let y = 0; y < 218; y += 18) {
+          g.beginPath();
+          g.arc(x + ((y / 18) % 2) * 8, y, 1.8, 0, tau);
+          g.fill();
+        }
+      g.lineWidth = 3;
+      g.strokeStyle = '#fffbea';
+      for (let i = 0; i < 8; i++) {
+        g.beginPath();
+        g.arc(16 + i * 32, 236, 16, 0, Math.PI);
+        g.stroke();
+        g.beginPath();
+        g.arc(16 + i * 32, 236, 6, 0, tau);
+        g.stroke();
+      }
+      g.fillRect(0, 219, w, 3);
+      g.fillRect(0, 225, w, 2);
+    });
+    const fabric = new T.PlaneGeometry(1, 1, 24, 10);
+    const cloth = fabric.attributes.position;
+    for (let i = 0; i < cloth.count; i++) {
+      const u = cloth.getX(i),
+        v = 0.5 - cloth.getY(i);
+      const fall = Math.sin((v * Math.PI) / 2);
+      cloth.setXYZ(
+        i,
+        u * (0.35 + 0.66 * fall),
+        -0.73 * v + 0.055 * Math.cos(u * 6) * v,
+        -0.13 - 0.4 * fall + 0.065 * Math.cos(21 * u) * v - 0.17 * Math.sin(Math.PI * v)
+      );
+    }
+    const veil = mesh(
+      mi.head,
+      fabric,
+      new T.MeshBasicMaterial({
+        map: tulle,
+        transparent: true,
+        side: T.DoubleSide,
+        forceSinglePass: true,
+        depthWrite: false,
+      }),
+      0,
+      0.338,
+      -0.036
+    );
+    const sleeves = mi.armL.sleeve.material;
+    const miShadow = shadow(scene, 2.6),
+      mamaShadow = shadow(scene, 2.9);
+    // A ribbon and swept locks are visible even from the chase camera.
+    for (const s of [-1, 1]) oval(mi.bun, rose, s * 0.098, 0.055, -0.075, 0.095, 0.051, 0.041).rotation.z = s * 0.31;
+    return { mi, mama, wardrobe, silk, miShadow, mamaShadow, props, stands, veil, sleeves };
+  }
   if (salon.mode)
     return buildOutdoors(T, scene, salon, {
       mat,
@@ -136,6 +234,7 @@ function buildSalon(T, scene, round) {
       batch,
       feather,
       buildMi,
+      bridalParty,
       gold,
       ivory,
       wood,
@@ -499,7 +598,6 @@ function buildSalon(T, scene, round) {
     }
   }
   batch(fixed);
-  const props = [];
   function prop(info) {
     const g = group(scene, info.x, info.y, info.z);
     props.push(g);
@@ -626,22 +724,6 @@ function buildSalon(T, scene, round) {
     rose,
     green,
   });
-  const { wardrobe, silk } = buildGowns(T, dresses, index, { texture, mesh, oval, drum, group, batch });
-  const stands = dresses.map((d, i) => {
-    const g = prop(d);
-    drum(g, gold, 0, 0.105, 0, 1.29, 0.21);
-    drum(g, ivory, 0, 0.22, 0, 1.23, 0.08);
-    drum(g, wood, 0, 0.64, 0, 0.054, 0.78);
-    oval(g, wood, 0, 2.57, 0, 0.17, 0.22);
-    oval(g, gold, 0, 2.8, 0, 0.09);
-    batch(g);
-    const dress = wardrobe[i].clone();
-    put(g, dress, 0, 0.38, 0);
-    dress.scale.setScalar(2.22);
-    ring(g, light, 0, 0.07, 0, 1.56, 0.036).rotation.x = Math.PI / 2;
-    glow(g, 0, 2, 0, 4);
-    return { g, dress };
-  });
   for (const a of salon.platforms) {
     const base = group(scene, a.x, a.y, a.z);
     for (const [m, y, r, h] of [
@@ -682,74 +764,7 @@ function buildSalon(T, scene, round) {
     ring(g, light, 0, 0.08, 0, 3.1, 0.07).rotation.x = Math.PI / 2;
     return g;
   });
-  const mi = buildMi(),
-    mama = buildMamma();
-  scene.add(mi.root, mama.g);
-  mama.g.scale.setScalar(1.39);
-  mi.body.add(...wardrobe);
-  const wreath = group(mi.head);
-  for (let i = 0; i < 12; i++) {
-    const a = (i * tau) / 12;
-    const rosebud = group(wreath, 0.249 * Math.sin(a), 0.324, 0.23 * Math.cos(a) - 0.038);
-    rosebud.rotation.y = a;
-    flower(rosebud, 0, 0, 0, 0.065, i % 3 === 0 ? rose : ivory);
-  }
-  batch(wreath);
-  const tulle = texture(256, 256, (g, w, h) => {
-    g.fillStyle = '#fff9ef35';
-    g.fillRect(0, 0, w, h);
-    g.fillStyle = '#fff9efb0';
-    for (let x = 0; x < w; x += 16)
-      for (let y = 0; y < 218; y += 18) {
-        g.beginPath();
-        g.arc(x + ((y / 18) % 2) * 8, y, 1.8, 0, tau);
-        g.fill();
-      }
-    g.lineWidth = 3;
-    g.strokeStyle = '#fffbea';
-    for (let i = 0; i < 8; i++) {
-      g.beginPath();
-      g.arc(16 + i * 32, 236, 16, 0, Math.PI);
-      g.stroke();
-      g.beginPath();
-      g.arc(16 + i * 32, 236, 6, 0, tau);
-      g.stroke();
-    }
-    g.fillRect(0, 219, w, 3);
-    g.fillRect(0, 225, w, 2);
-  });
-  const fabric = new T.PlaneGeometry(1, 1, 24, 10);
-  const cloth = fabric.attributes.position;
-  for (let i = 0; i < cloth.count; i++) {
-    const u = cloth.getX(i),
-      v = 0.5 - cloth.getY(i);
-    const fall = Math.sin((v * Math.PI) / 2);
-    cloth.setXYZ(
-      i,
-      u * (0.35 + 0.66 * fall),
-      -0.73 * v + 0.055 * Math.cos(u * 6) * v,
-      -0.13 - 0.4 * fall + 0.065 * Math.cos(21 * u) * v - 0.17 * Math.sin(Math.PI * v)
-    );
-  }
-  const veil = mesh(
-    mi.head,
-    fabric,
-    new T.MeshBasicMaterial({
-      map: tulle,
-      transparent: true,
-      side: T.DoubleSide,
-      forceSinglePass: true,
-      depthWrite: false,
-    }),
-    0,
-    0.338,
-    -0.036
-  );
-  const sleeves = mi.armL.sleeve.material;
-  const miShadow = shadow(scene, 2.6),
-    mamaShadow = shadow(scene, 2.9);
-  // A ribbon and swept locks are visible even from the chase camera.
-  for (const s of [-1, 1]) oval(mi.bun, rose, s * 0.098, 0.055, -0.075, 0.095, 0.051, 0.041).rotation.z = s * 0.31;
+  const party = bridalParty();
   const friendModels = [buildMoomin(true), buildSnufkin()];
   const [friend, bard] = friendModels;
   friend.g.scale.setScalar(1.94);
@@ -766,17 +781,8 @@ function buildSalon(T, scene, round) {
     boothCurtains,
     lights,
     feathers,
-    mi,
-    mama,
-    wardrobe,
-    silk,
-    miShadow,
-    mamaShadow,
+    ...party,
     friendModels,
-    props,
-    stands,
     mirrorHighlights,
-    veil,
-    sleeves,
   };
 }

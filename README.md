@@ -38,9 +38,12 @@ The observatory unlocks three outdoor stages. An existing save with a win in the
 observatory also unlocks the island. Outside, A/D and the stick steer left and right
 without turning the camera. E still dashes.
 
-- **Wyspa Hatifnatów**. Hold Shift or Woda to spray the nearest active Hattifattener.
-  The yellow ring marks the target. Dodge, jump or dash while the tank refills.
-  Clear four waves of 32 opponents in total.
+- **Wyspa Hatifnatów**. Find six white boho gowns on the forest trails and take
+  each one to the sun mirror in the central clearing. Putting on a gown starts
+  a chase. Hattifatteners carry beetroot, wine and blueberries. A stain costs
+  150 points and sends the gown back to its stand. Mama still takes a heart
+  on contact. Aim with the mouse and click or hold the left button to shoot.
+  Touch controls aim and fire automatically. Jump or dash while the tank refills.
 - **Bańka nad doliną**. Hold Space or Wzlot to rise, release to descend. W/S or the
   vertical stick changes speed. Pass through at least 18 of 24 wreaths by the end
   of the course. A perfect run earns the accuracy star.

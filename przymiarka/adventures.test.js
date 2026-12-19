@@ -25,22 +25,137 @@ for (const index of [4, 5, 6]) {
     expect(fresh.level.pads).toHaveLength(3);
   });
 }
-test('waves surround a stationary player, water reloads and holding fire while dodging clears the arena', () => {
-  const idle = start(4);
-  input(idle, {}, 3500);
-  expect(idle.result).toBe('lost');
+test('the forest starts quiet, with six white boho gowns and a single destination', () => {
   const r = start(4);
-  let refills = 0;
-  while (!r.result && r.elapsed < 130) {
-    const t = r.elapsed;
-    const before = r.reload;
-    input(r, { turn: Math.cos(t * 1.35), forward: Math.sin(t * 1.35), sneak: true });
-    if (!before && r.reload) refills++;
+  expect(r.level.radius).toBeGreaterThan(40);
+  expect(r.dresses).toHaveLength(6);
+  expect(new Set(r.dresses.map((d) => d.cut)).size).toBe(6);
+  input(r, {}, 350);
+  expect(r.enemies).toHaveLength(0);
+  expect(r.mama.speed).toBeGreaterThan(0);
+  for (const d of r.dresses) {
+    expect(d.color).toBe(0xffffff);
+    expect(d.mirror).toBe(r.level.mirrors[0]);
+    expect(Math.hypot(d.x, d.z)).toBeLessThan(r.level.radius);
   }
-  expect(refills).toBeGreaterThan(2);
-  expect(r.result).toBe('won');
-  expect(r.progress).toBe(r.level.total);
 });
+
+function wear(r, i = 0) {
+  Object.assign(r.player, { x: r.dresses[i].x, z: r.dresses[i].z });
+  input(r, {}, 1);
+  expect(r.worn).toBe(r.dresses[i]);
+}
+
+test('a stain costs points and the worn dress, never a photo or heart, and that dress is recoverable', () => {
+  const r = start(4);
+  wear(r);
+  expect(new Set(r.enemies.map((a) => a.cargo)).size).toBeGreaterThanOrEqual(3);
+  const a = r.enemies[0];
+  Object.assign(a, { x: r.player.x + 0.2, z: r.player.z, delay: 0 });
+  r.score = 500;
+  input(r);
+  expect(r.score).toBeLessThan(500);
+  expect(r.stain.cargo).toBe(a.cargo);
+  expect(r.hearts).toBe(3);
+  expect(r.worn).toBeNull();
+  expect(r.enemies).toHaveLength(0);
+  expect(r.progress).toBe(0);
+  expect(r.photos).toHaveLength(0);
+  input(r, {}, 130);
+  expect(r.worn).toBeNull();
+  input(r, { turn: 1 }, 50);
+  wear(r);
+  Object.assign(r.player, { x: 0, z: 2 });
+  input(r, {}, 100);
+  expect(r.progress).toBe(1);
+  expect(r.photos).toEqual([r.dresses[0]]);
+  expect(r.enemies).toHaveLength(0);
+  expect(r.worn).toBeNull();
+  expect(newRound(r.level).photos).toHaveLength(0);
+});
+
+test('mouse fire follows the pointer independently of movement and ignores a closer off-axis carrier', () => {
+  const r = start(4);
+  wear(r);
+  const p = r.player;
+  r.enemies.length = 2;
+  const [near, far] = r.enemies;
+  Object.assign(near, { x: p.x, z: p.z - 3, hp: 1, speed: 0, delay: 0 });
+  Object.assign(far, { x: p.x + 7, z: p.z, hp: 1, speed: 0, delay: 0 });
+  input(r, { sneak: true }, 5);
+  expect(r.water).toBe(r.level.tank);
+  input(r, { forward: 1, aimX: far.x, aimZ: far.z, fire: true }, 1);
+  expect(r.shots[0].vx).toBeGreaterThan(30);
+  expect(r.player.z).toBeLessThan(r.dresses[0].z);
+  input(r, {}, 24);
+  expect(r.enemies).toEqual([near]);
+  expect(r.progress).toBe(0);
+  input(r, { auto: true }, 25);
+  expect(r.enemies).toHaveLength(0);
+  expect(r.progress).toBe(0);
+});
+
+test('the water pistol can fire into empty space, runs dry and refills', () => {
+  const r = start(4);
+  for (let i = 0; i < 250 && !r.reload; i++) input(r, { fire: true, aimX: 12, aimZ: 20 }, 1);
+  expect(r.water).toBe(0);
+  expect(r.reload).toBeGreaterThan(0);
+  input(r, {}, 200);
+  expect(r.water).toBe(r.level.tank);
+});
+
+test('a cleared path stays quiet only briefly while Mi still has the gown', () => {
+  const r = start(4);
+  wear(r);
+  r.enemies.length = 0;
+  input(r, {}, 335);
+  expect(r.enemies.length).toBeGreaterThan(0);
+  expect(r.progress).toBe(0);
+  Object.assign(r.player, { x: 0, z: 2 });
+  input(r, {}, 460);
+  expect(r.photos).toHaveLength(1);
+  expect(r.enemies).toHaveLength(0);
+});
+
+test('the forest has solid tree islands and a solid mirror base, even at dash speed', () => {
+  const r = start(4);
+  for (const obstacle of [r.level.mirrors[0], ...r.level.groves]) {
+    Object.assign(r.player, { x: obstacle.x, z: obstacle.z + 4 });
+    r.cooldown = 0;
+    input(r, { forward: 1, dash: true }, 29);
+    expect(r.player.z - obstacle.z).toBeGreaterThan(1.5);
+  }
+});
+
+test('Mama takes hearts on contact even between fittings, and dashing evades her', () => {
+  const r = start(4);
+  Object.assign(r.mama, { x: r.player.x, z: r.player.z });
+  input(r, {}, 1);
+  expect(r.hearts).toBe(2);
+  r.safe = 0;
+  input(r, { dash: true }, 1);
+  expect(r.hearts).toBe(2);
+});
+
+test('a full forest run needs six different clean photos, with touch aiming or manual shooting', () => {
+  for (const auto of [false, true]) {
+    const r = start(4);
+    while (!r.result && r.elapsed < r.level.seconds + 20) {
+      const p = r.player;
+      const dist = (a) => Math.hypot(a.x - p.x, a.z - p.z);
+      const nearest = (a, b) => (dist(a) < dist(b) ? a : b);
+      const goal = r.worn?.mirror || r.dresses.filter((d) => !r.photos.includes(d)).reduce(nearest);
+      const enemy = r.enemies.filter((a) => a.delay <= 0).sort((a, b) => dist(a) - dist(b))[0];
+      const aim = auto ? { auto } : enemy ? { fire: true, aimX: enemy.x, aimZ: enemy.z } : {};
+      const len = Math.max(0.1, dist(goal));
+      input(r, { ...aim, turn: (goal.x - p.x) / len, forward: (p.z - goal.z) / len, dash: dist(r.mama) < 3 });
+    }
+    expect(r.result).toBe('won');
+    expect(new Set(r.photos).size).toBe(6);
+    expect(r.progress).toBe(6);
+  }
+});
+
 test('bubble flies through a complete slalom with steering, lift and descent', () => {
   const r = start(5);
   while (!r.result && r.elapsed < 100) {

@@ -71,6 +71,11 @@ function start(T) {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const input = { forward: 0, turn: 0, drag: 0, jump: false, lift: false, dash: false, sneak: false };
   const keys = new Set();
+  const pointer = new T.Vector2();
+  const ray = new T.Raycaster();
+  let havePointer = false,
+    shooting = null;
+  let autoFire = mobile;
   let stick = null,
     drag = null,
     lifting = null,
@@ -78,6 +83,10 @@ function start(T) {
   function resetInput() {
     keys.clear();
     stick = null;
+    shooting = null;
+    havePointer = false;
+    input.fire = input.tap = false;
+    input.aimX = input.aimZ = undefined;
     drag = null;
     lifting = sneaking = null;
     Object.assign(input, { forward: 0, turn: 0, drag: 0, jump: false, lift: false, dash: false, sneak: false });
@@ -133,8 +142,8 @@ function start(T) {
       r = newRound(salon);
       scene.fog = new T.FogExp2(salon.fog, salon.mode === 'flight' ? 0.012 : index === 3 ? 0.016 : 0.014);
       scene.background.set(salon.fog);
-      sun.color.set([0xffefd7, 0xf7ffd2, 0xffd0ad, 0xb3caff, 0xadcaff, 0xffe6da, 0xfff4da][index]);
-      rim.color.set([0xffdee5, 0xd7fff7, 0xff99de, 0x83dcff, 0xd78fff, 0xffd57f, 0x9eefff][index]);
+      sun.color.set([0xffefd7, 0xf7ffd2, 0xffd0ad, 0xb3caff, 0xffedc2, 0xffe6da, 0xfff4da][index]);
+      rim.color.set([0xffdee5, 0xd7fff7, 0xff99de, 0x83dcff, 0xd3f5ff, 0xffd57f, 0x9eefff][index]);
       room = buildSalon(T, world, r);
       birds = !salon.mode && buildBirds(T, world, salon);
       ({ mi, mama, wardrobe, miShadow, mamaShadow, friendModels, props, stands } = room);
@@ -164,14 +173,21 @@ function start(T) {
   });
   const desktopKeys = document.querySelector('.keys.desktop'),
     touchKeys = document.querySelector('.keys.touch');
-  const normalKeys = [desktopKeys.innerHTML, touchKeys.innerHTML, $('sneak').innerHTML];
+  const normalKeys = [desktopKeys.innerHTML, touchKeys.innerHTML];
   function instructions() {
     $('hud').classList.toggle('outdoor', !!salon.mode);
+    $('hud').classList.toggle('forest', salon.mode === 'spray');
     const flight = salon.mode === 'flight',
       spray = salon.mode === 'spray';
     const buttons = mobile
-      ? { sneak: '„Cicho”', dash: '„Zryw”', spray: '„Woda”', lift: '„Wzlot”', jump: '„Skok”' }
-      : { sneak: 'Shift', dash: 'E', spray: 'Shift', lift: 'spację', jump: 'spację' };
+      ? { sneak: '„Cicho”', dash: '„Zryw”', spray: 'Mi sama celuje i strzela.', lift: '„Wzlot”', jump: '„Skok”' }
+      : {
+          sneak: 'Shift',
+          dash: 'E',
+          spray: 'Celuj myszką i przytrzymaj lewy przycisk.',
+          lift: 'spację',
+          jump: 'spację',
+        };
     $('guide').replaceChildren(
       ...salon.guide.map((line) => {
         const step = document.createElement('li');
@@ -183,11 +199,7 @@ function start(T) {
       ? (salon.hint + '    E · zryw    P · pauza').replaceAll('    ', '  |  ')
       : normalKeys[0];
     touchKeys.innerHTML = salon.touch?.replace(/ {2,}/g, '  |  ') || normalKeys[1];
-    $('sneak').hidden = !!salon.mode && !spray;
-    $('sneak').innerHTML = spray
-      ? '<svg viewBox="0 0 24 24" fill="#87efff"><path d="M12 1Q4 11 4 15a8 8 0 0 0 16 0Q20 11 12 1"/></svg>Woda'
-      : normalKeys[2];
-    $('sneak').setAttribute('aria-label', spray ? 'Strzelaj wodą' : 'Skradanie');
+    $('sneak').hidden = !!salon.mode;
     $('jump').querySelector('small').textContent = flight ? 'Wzlot' : 'Skok';
     $('jump').setAttribute('aria-label', flight ? 'Wzlot' : 'Skok');
     $('map').hidden = !!salon.mode && !spray;
@@ -208,6 +220,7 @@ function start(T) {
     $('menu').classList.toggle('ended', ended);
     $('menu').scrollTop = 0;
     $('hud').hidden = mode !== 'run';
+    canvas.classList.toggle('aiming', mode === 'run' && salon.mode === 'spray');
     $('flash').style.opacity = $('speed').style.opacity = 0;
     if (mode === 'run') {
       previous = performance.now();
@@ -251,7 +264,7 @@ function start(T) {
     $('intro').textContent =
       ended || paused
         ? counter() +
-          (salon.mode ? '  ·  ' : ' zdjęć  ·  ') +
+          (r.dresses ? ' zdjęć  ·  ' : '  ·  ') +
           r.score +
           ' pkt' +
           (won ? ' · ' + r.elapsed.toFixed(1).replace('.', ',') + ' s' : '') +
@@ -263,7 +276,11 @@ function start(T) {
       .map(
         (name, i) =>
           ((won ? badges(r)[i] : record.stars & (1 << i)) ? '★ ' : '☆ ') +
-          (i === 0 && salon.mode === 'flight' ? 'Bez pudła' : name) +
+          (i === 0 && salon.mode === 'flight'
+            ? 'Bez pudła'
+            : i === 0 && salon.mode === 'spray'
+              ? 'Bez plam i strat ♥'
+              : name) +
           (i === 2 ? ' ' + salon.target + ' s' : '')
       )
       .join('  ·  ');
@@ -356,12 +373,35 @@ function start(T) {
     input.jump = true;
   };
   $('dash').onpointerdown = () => (input.dash = true);
+  function pointAt(e) {
+    pointer.set((2 * e.clientX) / innerWidth - 1, 1 - (2 * e.clientY) / innerHeight);
+    havePointer = true;
+    autoFire = false;
+  }
   canvas.onpointerdown = (e) => {
     if (mode !== 'run') return;
+    if (salon.mode === 'spray') {
+      if (e.pointerType === 'touch' || e.button !== 0) return;
+      canvas.setPointerCapture(e.pointerId);
+      pointAt(e);
+      shooting = e.pointerId;
+      input.tap = true;
+      return;
+    }
     canvas.setPointerCapture(e.pointerId);
     drag = { id: e.pointerId, x: e.clientX };
   };
+  addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch') autoFire = true;
+  });
   addEventListener('pointermove', (e) => {
+    if (
+      mode === 'run' &&
+      salon.mode === 'spray' &&
+      e.pointerType !== 'touch' &&
+      (e.target === canvas || shooting === e.pointerId)
+    )
+      pointAt(e);
     if (stick?.id === e.pointerId) stickMove(e);
     if (drag?.id === e.pointerId) {
       input.drag += (e.clientX - drag.x) * 0.007;
@@ -369,6 +409,7 @@ function start(T) {
     }
   });
   function release(e) {
+    if (shooting === e.pointerId) shooting = null;
     if (stick?.id === e.pointerId) {
       stick = null;
       $('thumb').style.transform = '';
@@ -385,6 +426,18 @@ function start(T) {
     input.turn = stick ? stick.x : down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft');
     input.lift = lifting !== null || keys.has('Space') || (salon.mode === 'flight' && keys.has('ArrowUp'));
     input.sneak = sneaking !== null || !!down('ShiftLeft', 'ShiftRight');
+    if (salon.mode === 'spray') {
+      input.fire = shooting !== null;
+      input.auto = autoFire;
+      // Intersect the actual screen ray with the carriers' chest height.
+      if (havePointer && !autoFire) {
+        ray.setFromCamera(pointer, camera);
+        const { origin, direction } = ray.ray;
+        const reach = (origin.y - 1.1) / Math.max(0.01, -direction.y);
+        input.aimX = origin.x + direction.x * reach;
+        input.aimZ = origin.z + direction.z * reach;
+      }
+    }
   }
 
   // Sparkles and flower petals, all rendered in one draw call.
@@ -394,7 +447,7 @@ function start(T) {
   petals.frustumCulled = false;
   scene.add(petals);
   let cursor = 0;
-  function burst(n, at = r.player) {
+  function burst(n, at = r.player, color) {
     for (let i = 0; i < n; i++) {
       const index = cursor++ % bits.length;
       Object.assign(bits[index], {
@@ -408,7 +461,7 @@ function start(T) {
       });
       petals.setColorAt(
         index,
-        new T.Color((at === r.player ? [0xffea80, 0xffffff, 0xff5d74] : [0x4adbff, 0xffffff, 0x74fff4])[i % 3])
+        new T.Color(color ?? (at === r.player ? [0xffea80, 0xffffff, 0xff5d74] : [0x4adbff, 0xffffff, 0x74fff4])[i % 3])
       );
     }
     petals.instanceColor.needsUpdate = true;
@@ -452,6 +505,7 @@ function start(T) {
       $('toast').textContent = text;
     }
     if (type === 'hit') {
+      if (r.stain) burst(42, r.player, r.stain.cargo.color);
       tone(240);
       tone(145, 0.13);
       flash = 0.52;
@@ -502,8 +556,8 @@ function start(T) {
       posing = mode === 'title' || mode === 'end';
     const running = posing ? 0 : Math.min(1, Math.abs(p.speed) / 7);
     let gown;
-    if (!salon.mode) {
-      const dress = posing ? r.worn || r.photos.at(-1) || r.dresses[0] : r.worn;
+    if (wardrobe) {
+      const dress = posing ? r.worn || r.photos.at(-1) || r.dresses[0] : r.worn || r.stain?.dress;
       wardrobe.forEach((g, i) => (g.visible = dress === r.dresses[i]));
       mi.dress.visible = !dress;
       gown = wardrobe[r.dresses.indexOf(dress)];
@@ -554,26 +608,14 @@ function start(T) {
     }
     if (gown) gown.rotation.z = 0.064 * Math.sin(step - 0.35) * running;
     mi.dress.rotation.z = 0.07 * Math.sin(step - 0.5) * running;
-    if (salon.mode) return room.update(r, time, posing);
+    if (salon.mode) {
+      if (mama) moveMama(m, p, dt);
+      return room.update(r, time, posing);
+    }
     mi.root.visible = miShadow.visible = posing || !r.hidden;
     room.boothCurtains.forEach((door, i) => (door.visible = !posing && r.booth === salon.booths[i]));
     room.garden?.(time, r.letter);
-    mama.g.position.set(m.x, m.y + 0.04, m.z);
-    mama.g.rotation.y = Math.PI - m.yaw;
-    mamaShadow.position.set(m.x, m.y + 0.08, m.z);
-    tiltFloor(mamaShadow, m.x, m.z, true);
-    mamaStep += dt * (m.speed || 0) * 1.9;
-    const s = Math.sin(mamaStep);
-    mama.legL.rotation.x = s * 0.65;
-    mama.legR.rotation.x = -s * 0.65;
-    mama.armL.rotation.x = -s * 0.56;
-    mama.armR.rotation.x = -1.38;
-    mama.plate.rotation.x = 1.38;
-    mama.body.position.y = 0.09 * Math.abs(s);
-    const tracking = r.chase ? clamp(angle(bearing(m, p) - m.yaw), -0.6, 0.6) : 0.18 * Math.sin(time * 3);
-    mama.head.rotation.y = tracking;
-    mama.head.rotation.z = 0.065 * Math.sin(time * (r.chase ? 7 : 2));
-    mama.blink(time, tracking, !!r.distraction);
+    moveMama(m, p, dt);
     friendModels[1].up.rotation.x = 0.06 * Math.cos(time * 4);
     friendModels.forEach((f, i) => {
       f.g.rotation.y = bearing(p, salon.friends[i]) * -1;
@@ -596,6 +638,24 @@ function start(T) {
       o.position.set(a.x, a.y, a.z);
     });
   }
+  function moveMama(m, p, dt) {
+    mama.g.position.set(m.x, m.y + 0.04, m.z);
+    mama.g.rotation.y = Math.PI - m.yaw;
+    mamaShadow.position.set(m.x, m.y + 0.08, m.z);
+    if (!salon.mode) tiltFloor(mamaShadow, m.x, m.z, true);
+    mamaStep += dt * (m.speed || 0) * 1.9;
+    const s = Math.sin(mamaStep);
+    mama.legL.rotation.x = s * 0.65;
+    mama.legR.rotation.x = -s * 0.65;
+    mama.armL.rotation.x = -s * 0.56;
+    mama.armR.rotation.x = -1.38;
+    mama.plate.rotation.x = 1.38;
+    mama.body.position.y = 0.09 * Math.abs(s);
+    const tracking = r.chase ? clamp(angle(bearing(m, p) - m.yaw), -0.6, 0.6) : 0.18 * Math.sin(time * 3);
+    mama.head.rotation.y = tracking;
+    mama.head.rotation.z = 0.065 * Math.sin(time * (r.chase ? 7 : 2));
+    mama.blink(time, tracking, !!r.distraction);
+  }
   function view(dt) {
     const p = r.player;
     const portrait = innerWidth <= 620 && innerWidth < innerHeight;
@@ -616,7 +676,22 @@ function start(T) {
     } else if (salon.mode) {
       const flight = salon.mode === 'flight',
         spray = salon.mode === 'spray';
-      const back = spray ? 6.6 : flight ? 7 : portrait ? 6.6 : 5.6;
+      let back = spray ? (portrait ? 10.1 : 8.9) : flight ? 7 : portrait ? 6.6 : 5.6;
+      let height = spray ? (portrait ? 14.3 : 12.6) : flight ? 2.45 : 5.6;
+      if (spray) {
+        // Pitch up over a nearby crown or the back of the mirror, at constant viewing distance.
+        let tilt = 0;
+        for (const o of salon.obstacles) {
+          if (o.z < p.z - 1 || o.z > p.z + 7) continue;
+          const across = clamp(1 - (Math.abs(o.x - p.x) - o.radius) / 2.5, 0, 1);
+          const along = Math.min(1, (7 - o.z + p.z) / 4.2, (o.z - p.z + 1) / 2.6);
+          tilt = Math.max(tilt, across * along);
+        }
+        cameraRise += (tilt - cameraRise) * (1 - Math.exp(-dt * 16));
+        const range = Math.hypot(back, height);
+        back *= 1 - 0.81 * cameraRise;
+        height = Math.sqrt(range ** 2 - back ** 2);
+      }
       const focus = flight ? p.y : spray ? p.y * 0.43 : 1.4 + (p.y - 1.4) * 0.52;
       const fov = (portrait ? 77 : 62) + (reduce ? 0 : r.dash ? 10 : 0);
       camera.fov += (fov - camera.fov) * (1 - Math.exp(-8 * dt));
@@ -625,8 +700,8 @@ function start(T) {
       const rise = flight ? clamp((salon.gates[r.gate].y - p.y - 0.8) * 0.21, -1.45, 1.45) : 0;
       const follow = 1 - Math.exp(-7 * dt);
       cameraLead += (ahead - cameraLead) * follow;
-      cameraRise += (rise - cameraRise) * follow;
-      camera.position.set(p.x, focus + (spray ? 7.25 : flight ? 2.45 : 5.6), p.z + back);
+      if (flight) cameraRise += (rise - cameraRise) * follow;
+      camera.position.set(p.x, focus + height, p.z + back);
       camera.lookAt(
         p.x + cameraLead,
         focus + (flight ? 1.55 + cameraRise : spray || portrait ? 0 : 0.87),
@@ -678,10 +753,10 @@ function start(T) {
     actors(0);
     const portrait = new T.PerspectiveCamera(35, 1, 2.2, 80);
     const p = r.player;
-    const yaw = portraitYaw(salon, p);
+    const yaw = salon.mode === 'spray' ? 0 : portraitYaw(salon, p);
     portrait.position.set(p.x - 3.86 * Math.sin(yaw), p.y + 1.39, p.z + 3.86 * Math.cos(yaw));
     portrait.lookAt(p.x, p.y + 1.02, p.z);
-    const hidden = [...props, mama.g].filter((o) => o.visible);
+    const hidden = [...props, mama.g, mamaShadow].filter((o) => o.visible);
     hidden.forEach((o) => (o.visible = false));
     const pose = photoPoses[r.dresses.indexOf(r.worn)];
     mi.root.rotation.y = 0.2 - yaw;
@@ -725,38 +800,64 @@ function start(T) {
     markers.forEach((m) => m.tag.remove());
     markers.length = 0;
     goal = guide = null;
-    if (salon.mode) return;
+    if (!r.dresses) return;
     r.dresses.forEach((d) => marker(d, d.name, '#b82053', 3.3, () => !r.worn && !r.photos.includes(d)));
     salon.mirrors.forEach((m) => marker(m, m.name, '#116e9e', 5.25, () => activeMirror(r, m)));
+    if (salon.mode) return;
     salon.booths.forEach((b) => marker(b, 'Kryjówka', '#146657', 4.3, () => !r.hidden));
     salon.portals.forEach((a) => marker(a, a.name, a.violet ? '#7444a6' : '#b82053', 5, () => true));
     salon.friends.forEach((f, i) => marker(f, i ? 'Włóczykij' : 'Migotka', '#824b97', 3.6, () => !r.help[i]));
   }
   const v = new T.Vector3();
+  function forestRadar(p) {
+    const target =
+      r.worn?.mirror ||
+      r.dresses.filter((d) => !r.photos.includes(d)).reduce((a, b) => (distance(a, p) < distance(b, p) ? a : b));
+    const scale = 142 / salon.radius;
+    radar.clearRect(0, 0, 300, 300);
+    radar.save();
+    radar.translate(150, 150);
+    function spot(a, color, size) {
+      radar.fillStyle = color;
+      radar.beginPath();
+      radar.arc(a.x * scale, a.z * scale, size, 0, Math.PI * 2);
+      radar.fill();
+    }
+    spot(salon.mirrors[0], '#194e42', 146);
+    for (const tree of salon.groves) spot(tree, '#072d31', 9);
+    for (const pad of salon.pads) if (!r.feathers.includes(pad)) spot(pad, '#fdb44e', 5);
+    radar.strokeStyle = '#ffeb99';
+    radar.lineWidth = 3;
+    radar.beginPath();
+    radar.moveTo(p.x * scale, p.z * scale);
+    radar.lineTo(target.x * scale, target.z * scale);
+    radar.stroke();
+    for (const m of markers) {
+      const on = m.active();
+      const near = m.at === target;
+      if (on) spot(m.at, near ? '#fff399' : '#ffb4db', near ? 12 : 9);
+      v.set(m.at.x, m.at.y + m.height, m.at.z).project(camera);
+      m.tag.hidden = !near || distance(m.at, p) < 3 || Math.abs(v.x) > 0.8 || v.y > 0.6 || v.y < -0.6 || v.z > 1;
+      if (!m.tag.hidden) {
+        m.tag.style.left = (v.x + 1) * 50 + '%';
+        m.tag.style.top = (1 - v.y) * 50 + '%';
+      }
+    }
+    for (const a of r.enemies) spot(a, a === r.aim ? '#ffcf49' : '#fd7099', 6);
+    spot(r.mama, '#ef433d', 11);
+    spot(p, '#142d33', 13);
+    spot(p, '#ecffff', 10);
+    radar.restore();
+    return target;
+  }
   function outdoorHud(p) {
     let target, title;
     if (salon.mode === 'spray') {
-      target = r.aim;
-      title = target
-        ? (r.chase ? 'Uważaj!' : 'Hatifnat') + ' · ' + Math.ceil(distance(p, target)) + ' m'
-        : 'Fala ' + r.wave + ' z ' + waveSizes.length;
+      target = forestRadar(p);
+      title = r.retry === target ? 'Odejdź od stojaka' : target.name + ' · ' + Math.ceil(distance(p, target)) + ' m';
       $('status').textContent = r.reload
         ? 'Dolewka · ' + r.reload.toFixed(1) + ' s'
-        : 'Fala ' + r.wave + ' · Woda ' + r.water + '/' + salon.tank;
-      radar.clearRect(0, 0, 300, 300);
-      radar.save();
-      radar.translate(150, 150);
-      function spot(a, color, size) {
-        radar.fillStyle = color;
-        radar.beginPath();
-        radar.arc(a.x * 9, a.z * 9, size, 0, Math.PI * 2);
-        radar.fill();
-      }
-      spot({ x: 0, z: 0 }, '#174b55', 144);
-      for (const a of salon.pads) if (!r.feathers.includes(a)) spot(a, '#ffb32a', 9);
-      for (const a of r.enemies) spot(a, a === target ? '#ff6488' : '#fcfffc', a.delay > 0 ? 5 : 10);
-      spot(p, '#ffcc42', 12);
-      radar.restore();
+        : (autoFire ? 'Auto · ' : '') + 'Woda ' + r.water + '/' + salon.tank;
     } else if (salon.mode === 'flight') {
       target = salon.gates[r.gate];
       const rise = target.y - p.y - 0.8;
@@ -897,7 +998,7 @@ function start(T) {
     $('status').style.background = danger ? '#bd1e3c' : '#341828db';
     $('dash').querySelector('small').textContent = r.cooldown ? r.cooldown.toFixed(1) + ' s' : 'Zryw';
     $('dash').style.opacity = r.cooldown ? 0.55 : 1;
-    $('sneak').classList.toggle('active', !!r.sneak || (salon.mode === 'spray' && input.sneak));
+    $('sneak').classList.toggle('active', !!r.sneak);
     $('polaroid').hidden = !r.pose;
     $('toast').hidden = r.pose || toast <= 0;
     $('toast').classList.remove('whisper');

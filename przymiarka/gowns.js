@@ -17,7 +17,10 @@ function buildGowns(T, dresses, room, { texture, mesh, oval, drum, group, batch 
   const silk = cloth(0xffffff),
     piping = cloth(0xced3e6);
   const pearl = cloth(0xffefcf);
-  const stitches = ['#b58990', '#68938a', '#b58c5e', '#8382aa'];
+  const stitches = ['#b58990', '#68938a', '#b58c5e', '#8382aa', '#b28a5e'];
+  const boho = room === 4;
+  const flax = boho && cloth(0xe4c499);
+  const sage = boho && cloth(0x73936e);
 
   // Each room has a stitched motif. The repeat follows the shape of the hem.
   function lace(d, repeats) {
@@ -48,7 +51,25 @@ function buildGowns(T, dresses, room, { texture, mesh, oval, drum, group, batch 
       }
       g.save();
       g.translate(64, 191);
-      if (room === 1) {
+      if (boho) {
+        // Knotted diamonds and paired olive branches on the woven overskirt.
+        g.lineWidth = 3;
+        for (const y of [-62, -38, -14]) {
+          g.beginPath();
+          g.moveTo(-64, y - 36);
+          g.lineTo(0, y);
+          g.lineTo(64, y - 36);
+          g.stroke();
+        }
+        g.fillStyle = '#748861';
+        for (const s of [-1, 1]) {
+          for (let j = 0; j < 4; j++) {
+            g.beginPath();
+            g.ellipse(s * (9 + 13 * j), 5 - j * 7, 4, 10, s * (j % 2 ? 1.4 : 0.24), 0, tau);
+            g.fill();
+          }
+        }
+      } else if (room === 1) {
         for (const sign of [-1, 1]) {
           g.beginPath();
           g.moveTo(0, 20);
@@ -226,7 +247,23 @@ function buildGowns(T, dresses, room, { texture, mesh, oval, drum, group, batch 
     }
     const bodice = new T.CylinderGeometry(0.18, 0.207, 0.24, 24);
     mesh(g, bodice, silk, 0, 0.843, 0);
-    drum(g, piping, 0, 0.762, 0, 0.212, 0.066);
+    drum(g, boho ? flax : piping, 0, 0.762, 0, 0.212, 0.066);
+    if (boho) {
+      // Tassels follow the actual cut of the hem, including its train.
+      for (let j = 0; j < 24; j++) {
+        const k = j * 4 * (profile.length + 2);
+        const tassel = group(g, base.getX(k), base.getY(k), base.getZ(k));
+        tassel.rotation.y = (j * tau) / 24;
+        oval(tassel, flax, 0, 0, 0, 0.023);
+        oval(tassel, silk, 0, -0.035, 0.006, 0.019, 0.045, 0.018);
+        if (j % 2 === 0) {
+          const sprig = group(g);
+          sprig.rotation.y = (j * tau) / 24;
+          oval(sprig, sage, -0.022, 0.758, 0.22, 0.053, 0.021, 0.015).rotation.z = -0.45;
+          oval(sprig, silk, 0.024, 0.764, 0.222, 0.033);
+        }
+      }
+    }
     for (let i = 0; i < 3; i++) oval(g, pearl, 0, 0.821 + i * 0.045, 0.206 - i * 0.005, 0.013);
     for (const s of [-1, 1]) {
       oval(g, silk, s * 0.17, 0.868, 0, 0.091, 0.09, 0.098);

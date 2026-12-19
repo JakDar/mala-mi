@@ -22,7 +22,7 @@ function buildOutdoors(T, scene, level, kit) {
     green,
   } = kit;
   const tau = Math.PI * 2;
-  const night = level.mode === 'spray',
+  const forest = level.mode === 'spray',
     flying = level.mode === 'flight';
   const blue = mat(0x2981aa),
     ruby = mat(0xe42c4a),
@@ -33,9 +33,10 @@ function buildOutdoors(T, scene, level, kit) {
     lamp = lit(0xffec94),
     snow = lit(0xfff9f2);
   const cone = new T.ConeGeometry(1, 1, 9);
-  const mi = buildMi();
-  scene.add(mi.root);
-  const miShadow = shadow(scene, 2.4);
+  const party = forest ? kit.bridalParty() : null;
+  const mi = party?.mi || buildMi();
+  if (!forest) scene.add(mi.root);
+  const miShadow = party?.miShadow || shadow(scene, 2.4);
   miShadow.visible = !flying;
   const feathers = level.pads.map((a) => feather(a, a.y));
   // The sky and sun follow the camera, with cloud banks at several real depths.
@@ -43,7 +44,7 @@ function buildOutdoors(T, scene, level, kit) {
   const dome = new T.SphereGeometry(110, 32, 28);
   const gradient = [];
   const horizon = new T.Color(level.fog),
-    zenith = new T.Color(night ? 0x23225b : flying ? 0x6883e9 : 0x39a0db);
+    zenith = new T.Color(forest ? 0x2a719b : flying ? 0x6883e9 : 0x39a0db);
   for (let i = 0; i < dome.attributes.position.count; i++) {
     const t = dome.attributes.position.getY(i) / 110;
     const c = horizon.clone().lerp(zenith, clamp((t + 0.03) * 1.95, 0, 1));
@@ -51,16 +52,16 @@ function buildOutdoors(T, scene, level, kit) {
   }
   dome.setAttribute('color', new T.Float32BufferAttribute(gradient, 3));
   mesh(sky, dome, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false }), 0, 0, 0);
-  const sun = lit(night ? 0xfff8de : 0xfff2b1);
+  const sun = lit(0xfff2b1);
   sun.fog = false;
-  mesh(sky, new T.CircleGeometry(night ? 7 : 11, 48), sun, night ? -27 : 23, night ? 18 : 12, -88);
+  mesh(sky, new T.CircleGeometry(forest ? 7 : 11, 48), sun, forest ? -27 : 23, forest ? 18 : 12, -88);
   const hills = group(scene);
-  const mountain = mat(night ? 0x3f3b77 : flying ? 0x9664a9 : 0x357293);
+  const mountain = mat(forest ? 0x496b7c : flying ? 0x9664a9 : 0x357293);
   for (let i = -6; i <= 6; i++) {
-    if (!night && !flying && Math.abs(i) < 2) continue;
+    if (!forest && !flying && Math.abs(i) < 2) continue;
     const h = 14 + 9 * Math.sin(i * 2);
     mesh(hills, cone, mountain, i * 14, -6, -63 - Math.abs(i % 4) * 4, 19, h * 2, 16);
-    if (!night) mesh(hills, cone, ivory, i * 14, h * 0.78 - 5.8, -63 - Math.abs(i % 4) * 4, 4.35, h * 0.45, 3.8);
+    if (!forest) mesh(hills, cone, ivory, i * 14, h * 0.78 - 5.8, -63 - Math.abs(i % 4) * 4, 4.35, h * 0.45, 3.8);
   }
   batch(hills);
   const puff = new T.SphereGeometry(1, 14, 9);
@@ -76,8 +77,8 @@ function buildOutdoors(T, scene, level, kit) {
   puff.setAttribute('color', new T.Float32BufferAttribute(shades, 3));
   const puffAt = (parent, ...args) => mesh(parent, puff, cloudMat, ...args);
   const bank = group(scene);
-  for (let i = 0; i < (night ? 75 : 33); i++) {
-    if (night) oval(bank, lamp, Math.random() * 160 - 80, Math.random() * 56 + 6, -65, 0.045 + Math.random() * 0.11);
+  for (let i = 0; i < (forest ? 75 : 33); i++) {
+    if (forest) oval(bank, lamp, Math.random() * 160 - 80, Math.random() * 56 + 6, -65, 0.045 + Math.random() * 0.11);
     else {
       const x = Math.random() * 180 - 90,
         y = 4 + Math.random() * 24,
@@ -88,7 +89,7 @@ function buildOutdoors(T, scene, level, kit) {
   batch(bank);
 
   // A jointed fir silhouette with three differently shaded tiers.
-  const firColors = (night ? [0x212659, 0x26386c, 0x305288] : [0x196259, 0x228260, 0x67af67]).map((c) => mat(c));
+  const firColors = [0x196259, 0x228260, 0x67af67].map((c) => mat(c));
   function pine(parent, x, y, z, h) {
     drum(parent, wood, x, y + h * 0.24, z, h * 0.045, h * 0.48);
     firColors.forEach((m, j) =>
@@ -96,7 +97,7 @@ function buildOutdoors(T, scene, level, kit) {
     );
   }
   const banks = [];
-  if (!night) {
+  if (!forest) {
     const count = flying ? 14 : 6;
     for (let i = 0; i < count; i++) {
       const section = group(scene, 0, 0, -i * (flying ? 60 : 43));
@@ -125,9 +126,9 @@ function buildOutdoors(T, scene, level, kit) {
     }
   }
   let water;
-  if (!flying) {
+  if (!forest && !flying) {
     water = texture(512, 512, (g, w, h) => {
-      g.fillStyle = night ? '#323b80' : '#148ba5';
+      g.fillStyle = '#148ba5';
       g.fillRect(0, 0, w, h);
       for (let j = 0; j < 450; j++) {
         const x = Math.random() * w,
@@ -139,8 +140,8 @@ function buildOutdoors(T, scene, level, kit) {
       }
     });
     water.repeat.set(6, 16);
-    flat(scene, mat(0xffffff, 0.85, { map: water }), 0, night ? -0.5 : 0, -96, 120, 280);
-  } else {
+    flat(scene, mat(0xffffff, 0.85, { map: water }), 0, 0, -96, 120, 280);
+  } else if (flying) {
     const mist = group(scene);
     for (let j = 0; j < 54; j++) {
       puffAt(mist, Math.random() * 100 - 50, -12 + Math.sin(j) * 2, Math.random() * 95 - 78, 15, 4, 14);
@@ -153,61 +154,85 @@ function buildOutdoors(T, scene, level, kit) {
     jets = [],
     gates = [],
     rafts = [];
-  let bubble, blaster, tower, beacon;
+  let bubble, blaster, tower, beacon, woodland, splats, dye;
   const aimLight = lit(0xffcc34);
   const focusRing = ring(scene, lit(0xfffaba), 0, 0, 0, 1, 0.022);
-  focusRing.visible = !night;
+  focusRing.visible = !forest;
   if (!flying) focusRing.rotation.x = Math.PI / 2;
   const footprint = ring(scene, lit(0xffffcc), 0, 0, 0, 0.37, 0.036);
   footprint.rotation.x = Math.PI / 2;
-  if (night) {
-    const grove = group(scene);
-    const grass = mat(0x407974),
-      turf = mat(0x457f77),
-      lilac = mat(0xba87eb);
-    drum(grove, mountain, 0, -1.16, 0, 16.3, 2);
-    drum(grove, grass, 0, -0.2, 0, 16, 0.39);
-    drum(grove, turf, 0, -0.09, 0, 14.7, 0.18);
-    ring(grove, lamp, 0, 0, 0, 14.9, 0.05).rotation.x = Math.PI / 2;
-    for (let i = 0; i < 72; i++) {
-      const a = (i / 72) * tau,
-        x = Math.sin(a),
-        z = Math.cos(a);
-      pine(grove, x * 26, -2, z * 26, 5 + Math.random() * 14);
-      oval(grove, mountain, x * 26, -1, z * 26, 6, 3, 6);
-      if (z < 0.38 || Math.abs(x) > 0.91) {
-        oval(grove, teal, x * 16, 0.04, z * 16, 1.8, 0.45 + Math.random(), 1.7);
-        oval(grove, i % 3 ? lilac : pink, x * 15.65, 0.55, z * 15.65, 0.7, 0.62, 0.72);
-        if (i % 6 === 0) {
-          drum(grove, wood, x * 16, 2, z * 16, 0.1, 4.1);
-          oval(grove, lamp, x * 16, 4, z * 16, 0.34, 0.51, 0.34);
-          glow(grove, x * 16, 4, z * 16, 4.6);
+  if (forest) {
+    woodland = buildWoodland(T, scene, level, kit);
+    party.props.push(woodland.mirror);
+    const blot = texture(256, 256, (g, w, h) => {
+      g.fillStyle = '#fff';
+      for (let j = 0; j < 4; j++) {
+        const x = 32 + 64 * j,
+          y = 75 + 40 * Math.sin(j * 4);
+        for (let i = 0; i < 30; i++) {
+          const a = (i * tau) / 30,
+            r = i % 3 ? 16 + Math.sin(j + i * 2) * 4 : 31;
+          g.beginPath();
+          g.ellipse(x + Math.sin(a) * r, y + Math.cos(a) * r * 1.6, i % 3 ? 10 : 4, i % 3 ? 21 : 8, a, 0, tau);
+          g.fill();
         }
-        oval(grove, i % 2 ? lamp : snow, x * 16, 4 - Math.sin(((i % 6) * Math.PI) / 6) * 0.8, z * 16, 0.1);
       }
-      for (let j = 0; j < 2; j++) {
-        const d = 2 + Math.random() * 12;
-        oval(grove, grass, x * d, 0.004, z * d, 0.27, 0.008, 0.18);
-        if (j === 0)
-          for (let k = 0; k < 4; k++)
-            oval(
-              grove,
-              i % 2 ? ivory : lilac,
-              x * d + 0.09 * Math.sin(k * 1.57),
-              0.04,
-              z * d + 0.09 * Math.cos(k * 1.57),
-              0.067,
-              0.05,
-              0.069
-            );
+    });
+    dye = new T.MeshBasicMaterial({
+      map: blot,
+      alphaTest: 0.4,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
+    splats = party.wardrobe.map((gown) => {
+      const spots = group(mi.body);
+      gown.traverse((o) => {
+        if (o.geometry?.type === 'LatheGeometry') mesh(spots, o.geometry, dye, 0, 0, 0, 1.008, 1, 1.008);
+      });
+      return spots;
+    });
+
+    const ink = stains.map((a) => mat(a.color));
+    const bottle = mat(0x392340);
+    const items = stains.map((_, i) => {
+      const g = new T.Group();
+      const juice = ink[i];
+      if (i === 0) {
+        oval(g, juice, 0, 0, 0, 0.255, 0.24, 0.26);
+        mesh(g, cone, juice, 0, -0.22, 0, 0.14, 0.27, 0.14).rotation.x = Math.PI;
+        for (const s of [-1, 0, 1])
+          oval(g, s === 0 ? green : leaf, s * 0.1, 0.335, 0, 0.08, 0.2, 0.073).rotation.z = -s * 0.69;
+      } else if (i === 1) {
+        drum(g, bottle, 0, 0, 0, 0.161, 0.51);
+        oval(g, bottle, 0, 0.22, 0, 0.16, 0.15, 0.16);
+        drum(g, bottle, 0, 0.4, 0, 0.073, 0.29);
+        drum(g, juice, 0, 0.52, 0, 0.087, 0.14);
+        drum(g, ivory, 0, 0.03, 0, 0.164, 0.265);
+        oval(g, juice, 0, 0.03, 0.159, 0.083, 0.089, 0.014);
+      } else {
+        drum(g, juice, 0, 0, 0, 0.211, 0.34);
+        drum(g, ivory, 0, 0.17, 0, 0.226, 0.073);
+        drum(g, pink, 0, -0.14, 0, 0.218, 0.058);
+        for (let j = 0; j < 8; j++)
+          oval(
+            g,
+            j % 2 ? juice : bottle,
+            Math.sin(j * 2.4) * 0.14,
+            0.2 + 0.07 * Math.sin(j),
+            Math.cos(j * 2.4) * 0.14,
+            0.088
+          );
+        oval(g, leaf, 0.02, 0.325, 0, 0.134, 0.062, 0.08).rotation.z = 0.56;
       }
-    }
-    batch(grove);
+      batch(g);
+      return g;
+    });
     // Use Mi Tower's body, scalloped hem, ten feelers and pale eyes.
     const { hatBodyGeo, hatFingerGeo, hatEyeGeo } = hatifnatParts(T);
     const ghost = mat(0xe3f6ff, 0.53, { emissive: 0x406281, emissiveIntensity: 0.42 });
     const edge = mat(0x444379);
-    for (let i = 0; i < Math.max(...waveSizes); i++) {
+    for (let i = 0; i < level.total + 3; i++) {
       const g = group(scene),
         body = group(g);
       mesh(body, hatBodyGeo, ghost, 0, 0, 0, 1.15, 1, 1.1);
@@ -227,7 +252,15 @@ function buildOutdoors(T, scene, level, kit) {
       for (let j = 0; j < 3; j++)
         box(spark, lamp, 0, j * 0.105, 0, 0.057, 0.185, 0.054).rotation.z = j === 1 ? -1.35 : 0.54;
       batch(spark);
-      enemies.push({ g, body, spark, halo });
+      const cargo = items.map((item) => {
+        const o = item.clone();
+        body.add(o);
+        o.position.set(-0.45, 0.88, 0.26);
+        o.rotation.z = 0.26;
+        return o;
+      });
+      shadow(g, 1.5);
+      enemies.push({ g, body, spark, halo, cargo });
     }
     blaster = group(mi.body, 0.52, 0.86, 0.27);
     blaster.scale.setScalar(1.37);
@@ -242,6 +275,7 @@ function buildOutdoors(T, scene, level, kit) {
     oval(blaster, snow, 0.113, 0.244, -0.1, 0.038, 0.03, 0.095);
     box(blaster, ruby, 0, -0.145, -0.097, 0.105, 0.28, 0.13).rotation.x = 0.26;
     batch(blaster);
+    party.props.push(blaster);
     for (let i = 0; i < 7; i++) {
       const g = group(scene);
       oval(g, aqua, 0, 0, 0, 0.177, 0.177, 0.59);
@@ -414,15 +448,26 @@ function buildOutdoors(T, scene, level, kit) {
       g.visible = Math.abs(g.position.z - z) < 68;
     });
     if (blaster) {
+      woodland.update(r, t);
+      party.stands.forEach(({ g, dress }, i) => {
+        const d = r.dresses[i];
+        g.visible = d !== r.worn && d !== r.stain?.dress && !r.photos.includes(d);
+        dress.rotation.y = t * 0.65 + i;
+        splats[i].visible = !posing && r.stain?.dress === d;
+        splats[i].rotation.z = party.wardrobe[i].rotation.z;
+      });
+      if (r.stain) dye.color.set(r.stain.cargo.color);
+      party.mama.g.visible = party.mamaShadow.visible = !posing;
       mi.armR.rotation.set(-1.17, 0, 1.12);
       blaster.position.z = 0.27 - r.fire * 0.42;
       blaster.rotation.y = posing ? 0.34 : 0;
       blaster.scale.setScalar(posing ? 1.18 : 1.37);
     }
-    enemies.forEach(({ g, body, spark, halo }, i) => {
+    enemies.forEach(({ g, body, spark, halo, cargo }, i) => {
       const a = r.enemies[i];
-      g.visible = !!a;
+      g.visible = !!a && !posing;
       if (!a) return;
+      cargo.forEach((o, j) => (o.visible = a.cargo === stains[j]));
       g.position.set(a.x, 0, a.z);
       g.rotation.y = Math.PI - bearing(a, p);
       g.scale.setScalar(a.size);
@@ -445,5 +490,5 @@ function buildOutdoors(T, scene, level, kit) {
       }
     });
   }
-  return { mi, miShadow, update };
+  return { ...party, mi, miShadow, update };
 }
