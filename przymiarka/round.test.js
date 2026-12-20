@@ -91,6 +91,7 @@ test('default time limits and goals stay the same, with more leeway on easy and 
     setDifficulty(level, 'easy');
     expect(newRound(level).left).toBeGreaterThan(seconds[i]);
     setDifficulty(level, 'hard');
+    expect(level.difficulty.name).toBe('Jolka');
     expect(newRound(level).left).toBeLessThan(seconds[i]);
     expect(level.seconds).toBeGreaterThan(level.target);
     setDifficulty(level, 'medium');

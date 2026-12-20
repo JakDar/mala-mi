@@ -123,7 +123,8 @@ body.mobile .touch{display:block}
 #chapters button{font-size:15px;min-width:0;flex:1;border-radius:20px;border:1px solid #d5ab88;background:#fff2d6;color:#773040;padding:5px 0}
 #chapters button[aria-pressed=true]{background:#196d69;color:white;border-color:#196d69}
 #chapters button:disabled{color:#8e7768;background:repeating-linear-gradient(130deg,#ede5da,#ede5da 4px,#f5eddf 4px,#f5eddf 8px);cursor:default}
-#difficulty{display:flex;padding:3px;gap:2px;border-radius:22px;border:1px solid #deb799;background:#f9e8d2;margin:9px auto 3px}
+#difficulty{display:flex;min-width:0;padding:3px;gap:2px;border-radius:22px;border:1px solid #deb799;background:#f9e8d2;margin:6px 0 3px}
+#difficulty legend{margin:auto;padding:0 7px;font-size:13px;color:#7a3046}
 #difficulty button{flex:1;min-width:0;padding:7px 0;color:#7a3046;border-radius:18px;font-size:14px;white-space:nowrap}
 #difficulty button:hover{background:#fffaee}
 #difficulty button[aria-pressed=true]{color:white;background:#9c254b;box-shadow:0 2px 3px #641f363d}

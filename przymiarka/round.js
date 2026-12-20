@@ -200,7 +200,7 @@ const difficulties = {
     pack: 1, rocket: 1, flowers: 108, river: 1,
   },
   hard: {
-    name: 'Jolka mode', time: 0.87, mama: 1.07, range: 1.15, pursuit: 1.2,
+    name: 'Jolka', time: 0.87, mama: 1.07, range: 1.15, pursuit: 1.2,
     pack: 1.12, rocket: 1.09, flowers: 126, river: 1.25,
   },
 };

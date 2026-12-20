@@ -17,7 +17,7 @@ Stars, high scores and best times are tracked separately for each difficulty.
 
 - **Na chillu** gives more time, shorter chases, a slower flight and gentler river crossings.
 - **My life now** is the default and keeps the original balance and existing records.
-- **Jolka mode** gives Mama sharper senses and longer chases. The carriers close in
+- **Jolka** gives Mama sharper senses and longer chases. The carriers close in
   faster, the rocket flies faster and the platforms and patrols move faster.
 
 The ballroom and conservatory accept any mirror. In the theatre and observatory,
