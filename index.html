@@ -7,6 +7,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="app.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Gry Mi">
+<script defer src="pwa.js?v=pwa1"></script>
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <title>Gry Małej Mi</title>
 <script>
@@ -91,6 +94,21 @@ body{padding-inline:max(16px,var(--safe-left)) max(16px,var(--safe-right))}
 }
 .tools button:hover,.tools button:focus-visible{background:#ffdf91}
 .tools button:active{transform:translateY(2px);box-shadow:none}
+#install{
+  margin:20px auto 4px;padding:10px 22px 10px 16px;cursor:pointer;min-height:46px;
+  background:#176460;color:white;font:800 17px Nunito,system-ui,sans-serif;
+  border:2px solid #163f3d;border-radius:26px;box-shadow:0 3px #163f3d,inset 0 2px #ffffff42;
+}
+#install:hover,#install:focus-visible{background:#20766e}
+#install:active{transform:translateY(2px);box-shadow:none}
+#install img{width:26px;height:26px;vertical-align:middle;border-radius:7px;margin-right:8px}
+#install svg{width:19px;height:19px;vertical-align:-3px;margin-left:10px}
+#offline{display:block;color:#482433;font-size:14px;margin-top:12px;text-shadow:0 0 6px #fff9eb,0 1px 3px #fff9eb}
+#instructions ol{padding-left:22px}
+#instructions li+li{margin-top:8px}
+#instructions li::marker{color:#176460;font-weight:800}
+#instructions button[hidden]{display:none}
+#instructions #installNow{background:#176460}
 #transfer textarea{
   width:100%;font-size:16px;resize:vertical;min-height:60px;border:1px solid #864255;
   padding:10px;border-radius:10px;background:white;color:#482433;touch-action:auto;
@@ -100,8 +118,8 @@ body{padding-inline:max(16px,var(--safe-left)) max(16px,var(--safe-right))}
 #transfer .done{background:transparent;color:#864255;text-decoration:underline}
 #notice{display:block;margin-top:8px;font-size:15px}
 </style>
-<link rel="stylesheet" href="mobile.css?v=ekran1">
-<script type="module" src="catalog.js?v=ekran1"></script>
+<link rel="stylesheet" href="mobile.css?v=pwa1">
+<script type="module" src="catalog.js?v=pwa1"></script>
 </head>
 <body>
 <main>
@@ -117,10 +135,13 @@ body{padding-inline:max(16px,var(--safe-left)) max(16px,var(--safe-right))}
       <span>Gry <em>Małej Mi</em></span>
       <svg viewBox="0 0 80 70" aria-hidden="true"><use href="#sprig"/></svg>
     </h1>
+    <button id="install" hidden>
+      <img src="assets/icon-180.png" alt="">Zainstaluj gry<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v13m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>
+    </button>
     <p>Wybierz grę</p>
   </header>
   <div class="games">
-    <a class="game" href="mi-tower.html?v=ekran1">
+    <a class="game" href="mi-tower.html?v=pwa1">
       <img src="assets/mi-tower.webp" alt="">
       <h2>Mi Tower</h2>
       <p>Pnij się w&nbsp;górę, łap papryczki i&nbsp;nie daj się zmrozić Buce.</p>
@@ -129,7 +150,7 @@ body{padding-inline:max(16px,var(--safe-left)) max(16px,var(--safe-right))}
         Graj
       </span>
     </a>
-    <a class="game" href="przymiarka.html?v=ekran1">
+    <a class="game" href="przymiarka.html?v=pwa1">
       <img src="assets/przymiarka.webp" alt="">
       <h2>Ślubna przymiarka</h2>
       <p>30 białych sukien, Mama na ogonie i&nbsp;Hatifnaty z&nbsp;buraczkami. A przed ślubem jeszcze lot na chili i&nbsp;dwie zaginione obrączki!</p>
@@ -140,15 +161,24 @@ body{padding-inline:max(16px,var(--safe-left)) max(16px,var(--safe-right))}
     </a>
   </div>
   <div class="tools">
-    <button id="install" hidden>Dodaj do ekranu</button>
     <button id="results" hidden>Przenieś wyniki</button>
   </div>
+  <output id="offline"></output>
 </main>
 <dialog id="instructions" class="game-dialog" aria-labelledby="install-title">
   <h2 id="install-title">Obie gry pod jedną ikoną</h2>
-  <p id="apple" hidden>Otwórz tę stronę w Safari. Wybierz <b>Udostępnij → Do ekranu głównego</b>. Jeśli widzisz przełącznik <b>Otwórz jako aplikację www</b>, włącz go. Stuknij <b>Dodaj</b>.</p>
-  <p id="android" hidden>Otwórz menu przeglądarki <b>⋮</b> i wybierz <b>Dodaj do ekranu głównego</b> lub <b>Zainstaluj aplikację</b>.</p>
-  <p>Masz już odblokowane etapy? Wybierz <b>Przenieś wyniki</b> w przeglądarce, skopiuj kod i wklej go w tym samym miejscu po otwarciu gier z ikony.</p>
+  <ol id="apple" hidden>
+    <li>W Safari otwórz menu strony i stuknij <b>Udostępnij</b>.</li>
+    <li>Przewiń w dół i wybierz <b>Do ekranu głównego</b>.</li>
+    <li>Jeśli widzisz opcję <b>Otwórz jako aplikację www</b>, włącz ją. Stuknij <b>Dodaj</b>.</li>
+  </ol>
+  <ol id="android" hidden>
+    <li>Otwórz menu przeglądarki <b>⋮</b>.</li>
+    <li>Wybierz <b>Zainstaluj aplikację</b> lub <b>Dodaj do ekranu głównego</b>, a potem <b>Zainstaluj</b>.</li>
+  </ol>
+  <p>Po instalacji otwórz <b>Gry Mi</b> z ikony, gdy masz internet. Poczekaj na napis „Możesz grać bez internetu”.</p>
+  <p>Brakuje Twoich rekordów? Użyj opcji <b>Przenieś wyniki</b> pod grami.</p>
+  <button id="installNow" hidden>Zainstaluj teraz</button>
   <form method="dialog"><button>Zamknij</button></form>
 </dialog>
 <dialog id="transfer" class="game-dialog" aria-labelledby="transfer-title">

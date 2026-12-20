@@ -31,7 +31,7 @@
     dialog.innerHTML = safari ? `
       <h2 id="screen-title">Więcej miejsca na grę</h2>
       <p>W Safari stuknij ikonę menu strony przy adresie, potem <b>Więcej (…)</b> i <b>Ukryj pasek narzędzi</b>.</p>
-      <p>Chcesz grać bez paska za każdym razem? Wróć do wyboru gry i wybierz <b>Dodaj do ekranu</b>. Tam też przeniesiesz wyniki.</p>` : `
+      <p>Chcesz grać bez paska za każdym razem? Wróć do wyboru gry i stuknij <b>Zainstaluj gry</b>. Tam też przeniesiesz wyniki.</p>` : `
       <h2 id="screen-title">Pełny ekran</h2>
       <p>Przeglądarka nie pozwoliła zmienić widoku. Spróbuj ponownie w osobnej karcie lub wróć do gry.</p>`;
     dialog.innerHTML += '<form method="dialog"><button autofocus>Zamknij</button></form>';

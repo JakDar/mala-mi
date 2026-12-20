@@ -4,7 +4,7 @@ document.body.classList.toggle('mobile', mobile);
 addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'touch') document.body.classList.add('mobile');
 });
-import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js').then(start).catch((error) => {
+import('../assets/three-170.js').then(start).catch((error) => {
   console.error(error);
   $('loading').textContent = 'Nie udało się otworzyć salonu. Sprawdź połączenie i obsługę WebGL 2.';
   $('loading').hidden = false;

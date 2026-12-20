@@ -2,7 +2,7 @@
 
 The [game catalog](https://jakdar.github.io/mala-mi/) is a static page in `index.html`.
 It links to Mi Tower and Ślubna przymiarka. Both games share the character rigs in
-`models.js` and load Three.js 0.170.0 from jsDelivr. No build step is required.
+`models.js` and a local copy of Three.js 0.170.0. No build step is required.
 
 ## Playing on a phone
 
@@ -10,11 +10,29 @@ Tap **Pełny ekran** in either game's start or pause menu and **Wróć do okna**
 to exit. On iPhones without fullscreen support, **Jak ukryć pasek?** explains
 how to hide Safari's toolbar.
 
-Choose **Dodaj do ekranu** in the catalog to launch both games from one Home
-Screen icon. The games still need an internet connection. If the app starts
-with a separate save, choose **Przenieś wyniki** in the browser, copy the code
-and paste it under **Przenieś wyniki** in the app. **Połącz wyniki** keeps
-unlocks, stars, the wedding photo, higher scores and faster times from both saves.
+Choose **Zainstaluj gry** above the games in the catalog. On Android, accept the
+browser's install prompt or use its menu. In Safari on iPhone, use **Udostępnij**
+→ **Do ekranu głównego** and enable **Otwórz jako aplikację www** if shown.
+Launch **Gry Mi** from its icon while online and wait for **Możesz grać bez
+internetu**. Both games and all stages are then available offline.
+
+If the app starts with a separate save, choose **Przenieś wyniki** in the
+browser, copy the code and paste it under **Przenieś wyniki** in the app.
+**Połącz wyniki** keeps unlocks, stars, the wedding photo, higher scores and
+faster times from both saves.
+
+## Publishing offline updates
+
+Serve the site over HTTPS or localhost. Set a new `release` in `sw.js` for
+each deployment and add new runtime assets to its file list. Run `bun test`
+to check coverage. The service worker downloads the complete release before
+replacing the previous cache. Open the catalog online to pick up updates.
+
+The bundled `assets/three-170.js` exports Three.js and the EffectComposer,
+OutputPass, RenderPass and UnrealBloomPass addons from `three@0.170.0`
+(Bun browser build with minification). The Fredoka Latin and Latin Extended
+variable fonts come from `@fontsource-variable/fredoka@5.3.1`. Their MIT and
+OFL license files are in `assets/`.
 
 ## Ślubna przymiarka
 

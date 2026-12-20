@@ -1,8 +1,10 @@
 {
   "name": "Gry Małej Mi",
   "short_name": "Gry Mi",
+  "description": "Mi Tower i Ślubna przymiarka pod jedną ikoną. Wspinaj się na wieżę i pomóż Mi przygotować się do ślubu. Obie gry działają offline.",
+  "categories": ["games"],
   "lang": "pl",
-  "id": "./",
+  "id": "/mala-mi/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

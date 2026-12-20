@@ -7,12 +7,15 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="app.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Gry Mi">
+<script defer src="pwa.js?v=pwa1"></script>
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
-<script defer src="screen.js?v=ekran1"></script>
+<script defer src="screen.js?v=pwa1"></script>
 <title>Mi Tower · Gry Małej Mi</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
+@font-face{font-family:Fredoka;font-weight:300 700;font-display:swap;src:url(assets/fredoka.woff2) format('woff2')}
+@font-face{font-family:Fredoka;font-weight:300 700;font-display:swap;src:url(assets/fredoka-ext.woff2) format('woff2');unicode-range:U+0100-024F}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{width:100%;height:100%;overflow:hidden;background:#0b1020;font-family:'Fredoka','Baloo 2','Comic Sans MS',system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none}
 canvas{display:block}
@@ -131,10 +134,7 @@ body.touch .pw{min-width:0;padding:4px 8px 6px}body.touch .pw b{font-size:12px}
   .tower-tools .screen-toggle{font-size:14px}
 }
 </style>
-<script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
-</script>
-<link rel="stylesheet" href="mobile.css?v=ekran1">
+<link rel="stylesheet" href="mobile.css?v=pwa1">
 </head>
 <body>
 <div id="loading">Ładowanie Doliny Muminków… 🌶️</div>
@@ -181,7 +181,7 @@ body.touch .pw{min-width:0;padding:4px 8px 6px}body.touch .pw b{font-size:12px}
     </div>
     <button class="btn" id="playBtn">GRAJ! 🌶️</button>
     <div class="hint desk-only">Spacja żeby zacząć · <kbd>P</kbd> pauza · <kbd>M</kbd> muzyka</div>
-    <a class="games" href="index.html?v=ekran1">← Wybór gry</a>
+    <a class="games" href="index.html?v=pwa1">← Wybór gry</a>
   </div>
 </div>
 
@@ -200,22 +200,19 @@ body.touch .pw{min-width:0;padding:4px 8px 6px}body.touch .pw b{font-size:12px}
     </div>
     <button class="btn" id="againBtn">JESZCZE RAZ!</button>
     <div class="hint desk-only">albo wciśnij Spację</div>
-    <a class="games" href="index.html?v=ekran1">← Wybór gry</a>
+    <a class="games" href="index.html?v=pwa1">← Wybór gry</a>
   </div>
 </div>
 
-<div id="pause" class="screen hidden"><div class="card panel" style="max-width:420px"><div class="title" style="font-size:60px">PAUZA</div><div class="hint desk-only" style="font-size:18px">P / Esc żeby wrócić</div><div class="hint touch-only" style="font-size:18px">stuknij, żeby wrócić</div><div class="tower-tools"><button class="ctl touch-only" id="ctlBtn2"></button><button class="screen-toggle" type="button" hidden>Pełny ekran</button></div><a class="games" href="index.html?v=ekran1">← Wybór gry</a></div></div>
+<div id="pause" class="screen hidden"><div class="card panel" style="max-width:420px"><div class="title" style="font-size:60px">PAUZA</div><div class="hint desk-only" style="font-size:18px">P / Esc żeby wrócić</div><div class="hint touch-only" style="font-size:18px">stuknij, żeby wrócić</div><div class="tower-tools"><button class="ctl touch-only" id="ctlBtn2"></button><button class="screen-toggle" type="button" hidden>Pełny ekran</button></div><a class="games" href="index.html?v=pwa1">← Wybór gry</a></div></div>
 
 <div id="touchLayer" class="hidden"></div>
 <div id="stick" class="hidden"><i></i></div>
 
 <script src="models.js?v=figiel1"></script>
 <script type="module">
-import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import * as THREE from './assets/three-170.js';
+const { EffectComposer, RenderPass, UnrealBloomPass, OutputPass } = THREE;
 
 // =====================================================================
 //  CONSTANTS & HELPERS

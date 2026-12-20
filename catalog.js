@@ -5,29 +5,38 @@ const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
 const install = byId('install');
-let offer;
-if (!installed) {
+if (installed) {
+  install.replaceWith(byId('offline'));
+} else {
+  const instructions = byId('instructions');
+  const installNow = byId('installNow');
+  let offer;
   install.hidden = !(apple || /Android/.test(navigator.userAgent) || navigator.maxTouchPoints);
   byId(apple ? 'apple' : 'android').hidden = false;
   window.addEventListener('beforeinstallprompt', event => {
     event.preventDefault();
     offer = event;
     install.hidden = false;
+    // The browser can finish checking eligibility while the instructions are open.
+    installNow.hidden = false;
   });
   window.addEventListener('appinstalled', () => {
     install.hidden = true;
+    instructions.close();
     offer = null;
   });
-  install.onclick = async () => {
+  install.onclick = installNow.onclick = async () => {
     if (offer) {
       const prompt = offer;
       offer = null;
+      installNow.hidden = true;
+      instructions.close();
       try {
         await prompt.prompt();
         return;
       } catch {} // Some browsers withdraw the prompt when the tab changes.
     }
-    byId('instructions').showModal();
+    instructions.showModal();
   };
 }
 
