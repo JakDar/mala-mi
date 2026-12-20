@@ -239,7 +239,7 @@ function buildSalon(T, scene, round) {
       0.338,
       -0.036
     );
-    const sleeves = mi.armL.sleeve.material;
+    const sleeves = mi.armL.material;
     const miShadow = shadow(scene, 2.6),
       mamaShadow = shadow(scene, 2.9);
     // A ribbon and swept locks are visible even from the chase camera.

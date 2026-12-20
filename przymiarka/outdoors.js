@@ -295,6 +295,8 @@ function buildOutdoors(T, scene, level, kit) {
     if (r.stain) dye.color.set(r.stain.cargo.color);
     party.mama.g.visible = party.mamaShadow.visible = !posing;
     mi.armR.rotation.set(-1.17, 0, 1.12);
+    mi.armR.elbow.rotation.set(0, 0, 0);
+    mi.armR.wrist.rotation.set(0, 0, 0);
     blaster.position.z = 0.27 - r.fire * 0.42;
     blaster.rotation.y = posing ? 0.34 : 0;
     blaster.scale.setScalar(posing ? 1.18 : 1.37);

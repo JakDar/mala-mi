@@ -428,6 +428,7 @@ function buildFace(M, outline) {
 
   const poses = {
     smile:   { eyes: .93, lid: .005, brow: 0,     tilt: .006, wide: .095, open: 0,    curve: .033, wink: 0 },
+    sly:     { eyes: .8,  lid: .02,  brow: -.008, tilt: .016, wide: .102, open: 0,    curve: .031, wink: 0, smirk: 1 },
     cheeky:  { eyes: .76, lid: .038, brow: -.012, tilt: .021, wide: .1,   open: 0,    curve: .028, wink: 0 },
     grin:    { eyes: .91, lid: .017, brow: .003,  tilt: .01,  wide: .111, open: .079, curve: .021, wink: 0 },
     wink:    { eyes: .92, lid: .006, brow: .006,  tilt: .012, wide: .108, open: .045, curve: .028, wink: 1 },
@@ -435,7 +436,7 @@ function buildFace(M, outline) {
     curious: { eyes: 1,   lid: 0,    brow: .019,  tilt: .012, wide: .063, open: 0,    curve: .018, wink: 0 },
     oh:      { eyes: 1.1, lid: 0,    brow: .024,  tilt: -.003,wide: .03,  open: .062, curve: -.022,wink: 0 }
   };
-  const state = { ...poses.smile };
+  const state = { ...poses.smile, smirk: 0 };
   let glance = 0, blinkIn = 2.85, lastBlink = 0, lastPose;
   const radius = .084;
   function eyeAxis(eye, t) {
@@ -462,8 +463,9 @@ function buildFace(M, outline) {
       const ease = 1 - Math.exp(-16 * dt);
       let settled = true;
       for (const key in state) {
-        const diff = pose[key] - state[key];
-        if (Math.abs(diff) < .0001) state[key] = pose[key];
+        const target = pose[key] ?? 0;
+        const diff = target - state[key];
+        if (Math.abs(diff) < .0001) state[key] = target;
         else {
           state[key] += diff * ease;
           settled = false;
@@ -474,14 +476,15 @@ function buildFace(M, outline) {
       lastBlink = blink;
     }
     const f = still ? pose : state;
+    const smirk = f.smirk || 0;
     for (const eye of eyes) {
       const s = eye.side, cx = eye.cx;
-      const aperture = f.eyes * (1 - blink) * (s < 0 ? 1 - f.wink : 1);
+      const aperture = (f.eyes - s*.09*smirk) * (1 - blink) * (s < 0 ? 1 - f.wink : 1);
       eye.height = aperture * .065;
       eye.tilt = s * f.tilt;
       eye.arch = .025*(1-aperture) - f.lid*aperture;
-      const gaze = (still ? look : glance)*.031 - s*.006;
-      const py = .003 - .47 * f.lid;
+      const gaze = (still ? look : glance)*.031 - s*(.005 - smirk*.004);
+      const py = -.003 - .47 * f.lid;
       for (let i = 0; i <= segments; i++) {
         const t = columns[i], arc = Math.sqrt(1-t*t);
         const x = cx + radius*t;
@@ -490,7 +493,8 @@ function buildFace(M, outline) {
         eye.rim(i, cx+(radius+.005)*t, bottom-.005*arc, top+.005*arc);
         eye.white(i, x, bottom, top);
         eye.upper(i, x, top-.007*arc, top+.008*arc);
-        const y = .091 + f.brow + .023*(1-t*t) + (t+.65)*eye.tilt;
+        const lift = smirk * (s < 0 ? .022 + .009*arc : -.014);
+        const y = .091 + f.brow + .023*(1-t*t) + (t+.65)*eye.tilt + lift;
         eye.brow(i, x, y-.008*arc, y+.008*arc);
         irisColumn(eye, eye.pupil, i, gaze+.039*t, py, .047*arc);
         irisColumn(eye, eye.glint, i, gaze-.013+.012*t, py+.018, .012*arc);
@@ -499,9 +503,9 @@ function buildFace(M, outline) {
     const round = Math.max(0, f.curve / poses.oh.curve);
     for (let i = 0; i <= segments; i++) {
       const t = columns[i], arch = 1-t*t;
-      const x = f.wide*t;
+      const x = f.wide*t + .012*smirk;
       const profile = arch + round*(Math.sqrt(arch)-arch);
-      const top = -.12 - f.curve*profile + f.tilt*t;
+      const top = -.12 - f.curve*profile + f.tilt*t + .012*smirk*t*t*t;
       const bottom = top - f.open*profile;
       mouth(i, x, bottom, top);
       tongue(i, x, bottom + f.open*arch*.09, bottom + f.open*arch*(.09 + arch*.42*(1-round)));
@@ -531,10 +535,37 @@ function buildMi() {
   // round full tummy, only shown after Mama Muminka has fed her
   M.belly = new THREE.Mesh(new THREE.SphereGeometry(0.34, 22, 16), dressMat); M.belly.position.set(0, 0.56, 0.05); M.belly.visible = false; body.add(M.belly);
 
-  const armGeo = new THREE.CylinderGeometry(0.059, 0.068, 0.32, 8); armGeo.translate(0, -0.16, 0);
-  const handGeo = new THREE.SphereGeometry(0.073, 10, 8);
-  const mkArm = (x, side) => { const g = new THREE.Group(); g.position.set(x, 0.86, 0); const h = new THREE.Mesh(handGeo, skin); h.position.y = -0.33; g.sleeve=new THREE.Mesh(armGeo,dressMat); g.add(g.sleeve,h); g.rotation.z = side * 0.5; g.userData.side = side; body.add(g); return g; };
-  M.armL = mkArm(-0.15, -1); M.armR = mkArm(0.15, 1);
+  // Rounded sleeve ends meet at the elbow, even with a hand tucked against the waist.
+  const upper = new THREE.CapsuleGeometry(.064, .18, 4, 12).translate(0, -.09, 0);
+  const cuff = new THREE.LatheGeometry([
+    new V2(.049, -.142), new V2(.069, -.137), new V2(.07, -.122),
+    new V2(.061, -.115), new V2(.064, 0)
+  ], 12);
+  function mkArm(side) {
+    const arm = new THREE.Mesh(upper, dressMat);
+    arm.position.set(side*.15, .86, 0);
+    arm.rotation.z = side*.5;
+    const elbow = arm.elbow = new THREE.Mesh(cuff, dressMat);
+    elbow.position.y = -.18;
+    const wrist = arm.wrist = new THREE.Group();
+    wrist.position.y = -.123;
+    wrist.add(bead(skin, 0, -.044, 0, .061, .07, .045));
+    wrist.add(bead(skin, -.053*side, -.049, .019, .026, .046, .026));
+    for (let i = -1; i <= 1; i++) {
+      const finger = bead(skin, i*.035, -.088, .003, .023, .054-.009*i*i, .031);
+      finger.rotation.z = .12*i;
+      wrist.add(finger);
+    }
+    joinDetails(wrist);
+    elbow.add(wrist);
+    arm.add(elbow);
+    body.add(arm);
+    return arm;
+  }
+  M.armL = mkArm(-1); M.armR = mkArm(1);
+  M.setSleeves = material => {
+    M.armL.material = M.armR.material = M.armL.elbow.material = M.armR.elbow.material = material;
+  };
 
   const edgeMat = new THREE.MeshBasicMaterial({ color:0x50202a, side:THREE.BackSide });
   function outline(obj, scale=1.026) {

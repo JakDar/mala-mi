@@ -33,6 +33,7 @@ function start(T) {
     unlocked = 0;
   let mode = 'title',
     time = 0,
+    portraitTime = 0,
     step = 0,
     mamaStep = 0,
     hallBack = 4.55,
@@ -290,6 +291,7 @@ function start(T) {
   function menu(next) {
     $('wedding').hidden = true;
     mode = next;
+    portraitTime = 0;
     resetInput();
     const ended = mode === 'end',
       paused = mode === 'pause';
@@ -681,12 +683,45 @@ function start(T) {
   }
   const floorNormal = new T.Vector3(),
     planeNormal = new T.Vector3(0, 0, 1);
+  function greeting(arm, side, lift, sway = 0) {
+    arm.rotation.set(-0.2, 0, side * (0.95 + 0.41 * lift));
+    arm.elbow.rotation.set(-0.8 + 0.5 * lift, 0, side * (0.1 + 0.88 * lift));
+    arm.wrist.rotation.set(0.52 - 0.42 * lift, 0, side * (0.62 * lift - 0.42 + sway));
+  }
+  // Lift a hand for the wink, then let the eyes lead a quick, lopsided smile.
+  function portraitPose(dt, dress) {
+    portraitTime += dt;
+    const t = portraitTime % 11.6;
+    const smooth = T.MathUtils.smoothstep;
+    const lost = mode === 'end' && r.result !== 'won';
+    const wave = reduce || lost ? 0 : smooth(t, 1.1, 1.66) - smooth(t, 2.45, 3.08);
+    const glance = smooth(t, 4.3, 4.52) - smooth(t, 5.59, 5.84);
+    const tilt = reduce ? 0 : smooth(t, 4.42, 4.85) - smooth(t, 5.75, 6.24);
+    const breath = reduce ? 0 : Math.sin(2.4 * time);
+    // One hand at the waist, the other brushing the skirt between waves.
+    mi.armR.rotation.set(-0.15, 0, 1.14 + 0.03 * breath);
+    mi.armR.elbow.rotation.set(-1.91, 0, -0.15);
+    mi.armR.wrist.rotation.set(-0.37, -0.44, -0.48);
+    const rest = dress?.width > 0.75 ? 0.21 : 0;
+    greeting(mi.armL, -1, rest + (1 - rest) * wave, 0.18 * wave * Math.sin(13 * t));
+    mi.head.rotation.z = -0.075 + 0.036 * breath + 0.19 * tilt - 0.07 * wave;
+    mi.head.rotation.y = (r.rows ? -0.51 : -0.34) + 0.09 * Math.sin(time) + 0.25 * tilt;
+    let mood = 'smile';
+    if (mode === 'end' && portraitTime < 1.65) mood = lost ? 'oh' : 'grin';
+    else if (lost && portraitTime < 3.33) mood = 'cheeky';
+    else if (t >= 1.77 && t < 2.09) mood = 'wink';
+    else if (t >= 2.09 && t < 3.33) mood = 'grin';
+    else if (t >= 4.62 && t < 5.86) mood = 'sly';
+    else if (t >= 7.9 && t < 8.86) mood = 'curious';
+    const look = mood === 'curious' ? -0.45 : 0.25 + 0.66 * glance;
+    mi.expression(mood, dt, look);
+  }
   function actors(dt) {
     const p = r.player,
       m = r.mama,
       posing = mode === 'title' || mode === 'end';
     const running = posing ? 0 : Math.min(1, Math.abs(p.speed) / 7);
-    let gown, fullness = 0;
+    let dress, gown, fullness = 0;
     if (wardrobe) {
       if (!posing && r.full) fullness = reduce ? 1 : Math.min(1, (pancakeSeconds - r.full) * 4, r.full * 2);
       mi.belly.visible = fullness > 0;
@@ -698,14 +733,14 @@ function start(T) {
       mi.armR.position.x = 0.15 + 0.12 * fullness;
       mi.armL.position.x = -mi.armR.position.x;
       mi.body.rotation.z = reduce ? 0 : 0.12 * fullness * running * Math.sin(step);
-      const dress = posing ? r.worn || r.photos.at(-1) || r.dresses[0] : r.worn || r.stain?.dress;
+      dress = posing ? r.worn || r.photos.at(-1) || r.dresses[0] : r.worn || r.stain?.dress;
       wardrobe.forEach((g, i) => (g.visible = dress === r.dresses[i]));
       mi.dress.visible = !dress;
       gown = wardrobe[r.dresses.indexOf(dress)];
       room.veil.visible = !!dress;
       room.veil.rotation.x = -0.055 + running * (-0.24 + 0.09 * Math.sin(step - 0.5));
       room.veil.rotation.z = running * 0.08 * Math.sin(step - 0.4);
-      mi.armL.sleeve.material = mi.armR.sleeve.material = gown ? room.silk : room.sleeves;
+      mi.setSleeves(gown ? room.silk : room.sleeves);
     }
     const x = posing ? 0 : p.x,
       z = posing ? salon.start.z : p.z;
@@ -723,7 +758,11 @@ function start(T) {
     mi.armL.rotation.x = -stride * 0.91;
     mi.armR.rotation.x = stride * 0.91;
     mi.armL.rotation.z = -0.75 - 0.53 * fullness;
-    mi.armR.rotation.z = posing ? 1.9 + 0.3 * Math.sin(time * 5) : -mi.armL.rotation.z;
+    mi.armR.rotation.z = -mi.armL.rotation.z;
+    mi.armL.elbow.rotation.set(-0.44, 0, 0);
+    mi.armR.elbow.rotation.set(-0.44, 0, 0);
+    mi.armL.wrist.rotation.set(0, 0, 0);
+    mi.armR.wrist.rotation.set(0, 0, 0);
     if (airborne) {
       mi.legL.rotation.x = -0.96;
       mi.legR.rotation.x = 0.64;
@@ -734,16 +773,12 @@ function start(T) {
     mi.spin.rotation.set(running * 0.19, 0, -input.turn * running * 0.16);
     mi.root.scale.y = !posing && r.sneak ? 0.72 : 1;
     mi.bun.rotation.z = 0.16 * Math.sin(step - 0.4) * running;
-    const glance = r.chase && !r.hidden ? Math.pow(Math.max(0, Math.cos(time * 2.7)), 3) : 0;
-    mi.head.rotation.y = posing ? -0.34 + 0.09 * Math.sin(time) : 0.14 * Math.sin(step * 0.5) * running + glance * 1.25;
-    mi.head.rotation.z = posing ? -0.12 + 0.05 * Math.sin(time * 1.3) : 0.08 * stride;
-    if (mode === 'title') {
-      const beat = time % 7;
-      const mood = beat < 1.9 ? 'smile' : beat < 2.26 ? 'wink' : beat < 3.7 ? 'grin' : beat < 5.3 ? 'curious' : 'smile';
-      mi.expression(mood, dt, beat > 3.7 && beat < 5.3 ? -0.6 : 0.45);
-    } else if (mode === 'end') {
-      mi.expression(r.result === 'won' ? 'grin' : 'cheeky', dt, 0.38);
+    if (posing) {
+      portraitPose(dt, dress);
     } else {
+      const glance = r.chase && !r.hidden ? Math.pow(Math.max(0, Math.cos(time * 2.7)), 3) : 0;
+      mi.head.rotation.y = 0.14 * Math.sin(step * 0.5) * running + glance * 1.25;
+      mi.head.rotation.z = 0.08 * stride;
       const mood = r.dash || r.birds || airborne ? 'grin' : r.sneak ? 'cheeky' : r.chase ? 'oh' : 'smile';
       mi.expression(r.full > pancakeSeconds - 1.5 ? 'oh' : mood, dt, r.chase ? 0.8 : input.turn * 0.6);
     }
@@ -936,7 +971,7 @@ function start(T) {
     { mood: 'laugh', yaw: -0.28, tilt: -0.16, gaze: 0 },
     { mood: 'smile', yaw: -0.46, tilt: 0.08, gaze: 0.4 },
     { mood: 'curious', yaw: -0.13, tilt: -0.16, gaze: -0.8 },
-    { mood: 'cheeky', yaw: -0.53, tilt: 0.09, gaze: 0.84 },
+    { mood: 'sly', yaw: -0.41, tilt: 0.08, gaze: 0.8 },
   ];
   function capture() {
     actors(0);
@@ -951,7 +986,8 @@ function start(T) {
     mi.root.rotation.y = 0.2 - yaw;
     mi.head.rotation.set(0, pose.yaw, pose.tilt);
     mi.root.scale.y = 1;
-    mi.armR.rotation.z = 2.1;
+    greeting(mi.armL, -1, r.worn.width > 0.75 ? 0.21 : 0);
+    greeting(mi.armR, 1, 1);
     mi.expression(pose.mood, undefined, pose.gaze);
     const size = new T.Vector2();
     renderer.getSize(size);

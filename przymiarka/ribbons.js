@@ -4,7 +4,7 @@ function dressBride(T, mi, kit) {
   const { wardrobe, silk } = buildGowns(T, [{ cut: 'petals', width: 0.63, color: 0xffffff }], 2, kit);
   mi.body.add(wardrobe[0]);
   mi.dress.visible = false;
-  mi.armL.sleeve.material = mi.armR.sleeve.material = silk;
+  mi.setSleeves(silk);
   const vine = group(mi.head, 0, 0.273, -0.036);
   vine.rotation.x = 0.11;
   ring(vine, green, 0, 0, 0, 0.359, 0.017).rotation.x = Math.PI / 2;
@@ -397,9 +397,15 @@ function buildRibbonRun(T, scene, level, kit, mi, miShadow, bank) {
     mi.spin.scale.y = duck ? 0.47 : 1;
     mi.spin.position.y = duck ? 0.41 : 0.8;
     mi.spin.rotation.set(duck ? 0.92 : posing ? -0.09 : 0.28, -0.35, 0.17 * steer);
-    mi.head.rotation.y = posing ? -0.57 : steer * 0.46;
-    mi.armL.rotation.set(-0.27, 0, -1.46);
-    mi.armR.rotation.set(-0.34, 0, 1.48);
+    if (!posing) {
+      // Reach into a turn, pulling the other hand in close when ducking.
+      const lift = Math.min(1, p.y * 0.58);
+      mi.head.rotation.y = steer * 0.46;
+      mi.armL.rotation.set(-0.53, 0, -1.05 - 0.24 * steer - 0.41 * lift + bob);
+      mi.armR.rotation.set(0.35, 0, 0.91 - 0.26 * steer + 0.38 * lift + bob);
+      mi.armL.elbow.rotation.set(-0.77, 0, -0.16);
+      mi.armR.elbow.rotation.set(duck ? -1.83 : -1.13, 0, 0.19);
+    }
     mi.legL.rotation.x = 0.26;
     mi.legR.rotation.x = -0.26;
     ride.position.y = -0.316;
