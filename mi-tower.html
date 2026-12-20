@@ -6,6 +6,9 @@
 <meta name="theme-color" content="#d7262b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<script defer src="screen.js?v=ekran1"></script>
 <title>Mi Tower · Gry Małej Mi</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
@@ -119,10 +122,19 @@ body.touch .pw{min-width:0;padding:4px 8px 6px}body.touch .pw b{font-size:12px}
 #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:28px;background:#0b1020}
 #muteBtn{pointer-events:auto;cursor:pointer;margin-top:4px;font-size:13px;opacity:.85}
 @media (max-width:700px){.title{font-size:min(52px,12vw)}.grid{grid-template-columns:1fr}#score{font-size:32px}.tube{height:140px}}
+#hud{inset:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left)}
+.screen{padding:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left)}
+.tower-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 12px}
+.tower-tools .screen-toggle{font-size:16px;margin-top:6px;color:#ffdf91}
+@media(max-width:480px),(max-height:500px){
+  .tower-tools .ctl{font-size:15px;padding:8px 10px}
+  .tower-tools .screen-toggle{font-size:14px}
+}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script>
+<link rel="stylesheet" href="mobile.css?v=ekran1">
 </head>
 <body>
 <div id="loading">Ładowanie Doliny Muminków… 🌶️</div>
@@ -155,7 +167,7 @@ body.touch .pw{min-width:0;padding:4px 8px 6px}body.touch .pw b{font-size:12px}
     <div class="subtitle">Mała Mi i Papryczkowa Wieża 🌶️</div>
     <div class="story">Buka obudziła się pod Doliną Muminków i zamraża wszystko od dołu! Mała Mi wspina się po niekończącej się wieży domu Muminków, zbiera <b>ostre papryczki</b> i nikomu nie daje sobą rządzić.</div>
     <div id="touchHint" class="touch-only story"></div>
-    <button class="ctl touch-only" id="ctlBtn"></button>
+    <div class="tower-tools"><button class="ctl touch-only" id="ctlBtn"></button><button class="screen-toggle" type="button" hidden>Pełny ekran</button></div>
     <div class="grid">
       <div><kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd> — biegnij dookoła wieży</div>
       <div><kbd>Spacja</kbd> / <kbd>↑</kbd> — skok. <b>Im szybciej biegniesz, tym wyżej skaczesz!</b></div>
@@ -169,7 +181,7 @@ body.touch .pw{min-width:0;padding:4px 8px 6px}body.touch .pw b{font-size:12px}
     </div>
     <button class="btn" id="playBtn">GRAJ! 🌶️</button>
     <div class="hint desk-only">Spacja żeby zacząć · <kbd>P</kbd> pauza · <kbd>M</kbd> muzyka</div>
-    <a class="games" href="index.html">← Wybór gry</a>
+    <a class="games" href="index.html?v=ekran1">← Wybór gry</a>
   </div>
 </div>
 
@@ -188,11 +200,11 @@ body.touch .pw{min-width:0;padding:4px 8px 6px}body.touch .pw b{font-size:12px}
     </div>
     <button class="btn" id="againBtn">JESZCZE RAZ!</button>
     <div class="hint desk-only">albo wciśnij Spację</div>
-    <a class="games" href="index.html">← Wybór gry</a>
+    <a class="games" href="index.html?v=ekran1">← Wybór gry</a>
   </div>
 </div>
 
-<div id="pause" class="screen hidden"><div class="card panel" style="max-width:420px"><div class="title" style="font-size:60px">PAUZA</div><div class="hint desk-only" style="font-size:18px">P / Esc żeby wrócić</div><div class="hint touch-only" style="font-size:18px">stuknij, żeby wrócić</div><button class="ctl touch-only" id="ctlBtn2"></button><a class="games" href="index.html">← Wybór gry</a></div></div>
+<div id="pause" class="screen hidden"><div class="card panel" style="max-width:420px"><div class="title" style="font-size:60px">PAUZA</div><div class="hint desk-only" style="font-size:18px">P / Esc żeby wrócić</div><div class="hint touch-only" style="font-size:18px">stuknij, żeby wrócić</div><div class="tower-tools"><button class="ctl touch-only" id="ctlBtn2"></button><button class="screen-toggle" type="button" hidden>Pełny ekran</button></div><a class="games" href="index.html?v=ekran1">← Wybór gry</a></div></div>
 
 <div id="touchLayer" class="hidden"></div>
 <div id="stick" class="hidden"><i></i></div>
@@ -2001,10 +2013,6 @@ function startGame() {
   $('start').classList.add('hidden'); $('over').classList.add('hidden'); $('hud').classList.remove('hidden');
   if (isTouch) {
     $('touchLayer').classList.remove('hidden');
-    // NB: the gyro permission must be requested FIRST — requestFullscreen consumes the tap's
-    // user activation, after which requestPermission is silently denied. Fullscreen is
-    // requested on the first in-game tap instead.
-    TC.wantFullscreen = true;
     if (TC.mode === 'tilt') {
       TC.zero = null; // re-calibrate "neutral" to however the phone is held right now
       TC.permT = performance.now();
@@ -2023,6 +2031,7 @@ function togglePause() {
 }
 const JUMP_KEYS = ['Space', 'ArrowUp', 'KeyW'];
 addEventListener('keydown', e => {
+  if (e.target.closest?.('dialog, .screen-toggle')) return;
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   keys[e.code] = true;
@@ -2103,7 +2112,6 @@ function jumpPress() { if (mode === 'play') P.jumpBuf = 0.15; }
 const layer = $('touchLayer'), stickEl = $('stick'), knob = stickEl.firstElementChild;
 layer.addEventListener('pointerdown', e => {
   e.preventDefault();
-  if (TC.wantFullscreen) { TC.wantFullscreen = false; document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); }
   if (TC.mode === 'stick' && e.clientX < innerWidth * 0.5 && TC.stickId == null) {
     TC.stickId = e.pointerId; TC.sx = e.clientX;
     stickEl.style.left = e.clientX + 'px'; stickEl.style.top = e.clientY + 'px'; stickEl.classList.remove('hidden'); knob.style.transform = 'translate(-50%,-50%)';

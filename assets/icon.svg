@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="sky" cx=".44" cy=".38" r=".72">
+      <stop stop-color="#fffde2"/><stop offset="1" stop-color="#ffce78"/>
+    </radialGradient>
+    <linearGradient id="fruit" x2=".28" y2="1">
+      <stop stop-color="#ff7040"/><stop offset=".52" stop-color="#ed2d23"/><stop offset="1" stop-color="#bc1033"/>
+    </linearGradient>
+    <path id="spark" d="M0-31Q5-5 23 0Q5 4 0 31Q-5 4-23 0Q-5-5 0-31" fill="#ffae15" stroke="#dd6b0d" stroke-width="4"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H512V512H0Z"/>
+  <circle cx="256" cy="256" r="220" fill="none" stroke="#fff9d8" stroke-width="10"/>
+  <use href="#spark" transform="translate(134 175) scale(1.3)"/>
+  <use href="#spark" transform="translate(373 355) scale(.9)"/>
+  <use href="#spark" transform="translate(180 107) scale(.55)"/>
+  <g stroke="#57232a" stroke-width="11" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M95 351Q204 331 238 202C257 132 323 133 361 169C441 248 353 411 143 390Q56 378 95 351Z" fill="url(#fruit)"/>
+    <path d="M114 363C207 346 257 276 269 223" fill="none" stroke="#ffb098" stroke-width="12"/>
+    <path d="M184 337Q239 305 254 271" fill="none" stroke="#fffbe4" stroke-width="9"/>
+    <path d="M302 157Q326 143 346 147Q345 116 307 109C288 105 297 77 318 84Q373 95 377 156Q414 173 405 225Q385 202 365 203Q359 221 326 236L321 195Q281 205 252 177Q272 155 302 157Z" fill="#68ab49"/>
+    <path d="M306 158L341 173 337 204M343 173L377 183" fill="none" stroke="#bedc66" stroke-width="8"/>
+    <path d="M173 278C97 245 149 210 169 239C187 202 235 241 173 278Z" fill="#f35a69" stroke-width="7"/>
+  </g>
+</svg>

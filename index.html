@@ -2,8 +2,12 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffedc8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
 <title>Gry Małej Mi</title>
 <script>
   // Keep old Mi Tower test links working at the catalog URL.
@@ -69,7 +73,7 @@ a:active .action{transform:translateY(3px);box-shadow:0 1px #782014}
   h2{margin-top:16px}
 }
 @media (max-width:740px){
-  body{background-size:auto 100%;padding:38px 16px 140px}
+  body{background-size:auto 100%;padding:max(38px,var(--safe-top)) 16px 140px}
   main{max-width:470px}
   h1{font-size:min(10.5vw,62px)}
   header p{margin:10px 0 24px}
@@ -78,7 +82,26 @@ a:active .action{transform:translateY(3px);box-shadow:0 1px #782014}
   .game p{margin-bottom:17px}
   .action{font-size:20px;padding:9px}
 }
+body{padding-inline:max(16px,var(--safe-left)) max(16px,var(--safe-right))}
+.tools{margin:28px auto 0;display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.tools button{
+  font:800 15px Nunito,system-ui,sans-serif;cursor:pointer;color:#482433;
+  min-height:44px;background:#fff9eb;border:2px solid #50351e;border-radius:26px;
+  box-shadow:0 3px #50351e;padding:8px 15px;
+}
+.tools button:hover,.tools button:focus-visible{background:#ffdf91}
+.tools button:active{transform:translateY(2px);box-shadow:none}
+#transfer textarea{
+  width:100%;font-size:16px;resize:vertical;min-height:60px;border:1px solid #864255;
+  padding:10px;border-radius:10px;background:white;color:#482433;touch-action:auto;
+}
+#transfer label{display:block;margin:20px 0 6px}
+#transfer #copy{background:#176460}
+#transfer .done{background:transparent;color:#864255;text-decoration:underline}
+#notice{display:block;margin-top:8px;font-size:15px}
 </style>
+<link rel="stylesheet" href="mobile.css?v=ekran1">
+<script type="module" src="catalog.js?v=ekran1"></script>
 </head>
 <body>
 <main>
@@ -97,7 +120,7 @@ a:active .action{transform:translateY(3px);box-shadow:0 1px #782014}
     <p>Wybierz grę</p>
   </header>
   <div class="games">
-    <a class="game" href="mi-tower.html?v=figiel1">
+    <a class="game" href="mi-tower.html?v=ekran1">
       <img src="assets/mi-tower.webp" alt="">
       <h2>Mi Tower</h2>
       <p>Pnij się w&nbsp;górę, łap papryczki i&nbsp;nie daj się zmrozić Buce.</p>
@@ -106,7 +129,7 @@ a:active .action{transform:translateY(3px);box-shadow:0 1px #782014}
         Graj
       </span>
     </a>
-    <a class="game" href="przymiarka.html?v=figiel1">
+    <a class="game" href="przymiarka.html?v=ekran1">
       <img src="assets/przymiarka.webp" alt="">
       <h2>Ślubna przymiarka</h2>
       <p>30 białych sukien, Mama na ogonie i&nbsp;Hatifnaty z&nbsp;buraczkami. A przed ślubem jeszcze lot na chili i&nbsp;dwie zaginione obrączki!</p>
@@ -116,6 +139,28 @@ a:active .action{transform:translateY(3px);box-shadow:0 1px #782014}
       </span>
     </a>
   </div>
+  <div class="tools">
+    <button id="install" hidden>Dodaj do ekranu</button>
+    <button id="results" hidden>Przenieś wyniki</button>
+  </div>
 </main>
+<dialog id="instructions" class="game-dialog" aria-labelledby="install-title">
+  <h2 id="install-title">Obie gry pod jedną ikoną</h2>
+  <p id="apple" hidden>Otwórz tę stronę w Safari. Wybierz <b>Udostępnij → Do ekranu głównego</b>. Jeśli widzisz przełącznik <b>Otwórz jako aplikację www</b>, włącz go. Stuknij <b>Dodaj</b>.</p>
+  <p id="android" hidden>Otwórz menu przeglądarki <b>⋮</b> i wybierz <b>Dodaj do ekranu głównego</b> lub <b>Zainstaluj aplikację</b>.</p>
+  <p>Masz już odblokowane etapy? Wybierz <b>Przenieś wyniki</b> w przeglądarce, skopiuj kod i wklej go w tym samym miejscu po otwarciu gier z ikony.</p>
+  <form method="dialog"><button>Zamknij</button></form>
+</dialog>
+<dialog id="transfer" class="game-dialog" aria-labelledby="transfer-title">
+  <h2 id="transfer-title">Przenieś wyniki</h2>
+  <p>Skopiuj kod tutaj i wklej go w drugiej przeglądarce lub w aplikacji z ekranu głównego.</p>
+  <button id="copy">Kopiuj kod wyników</button>
+  <label for="code">Masz już kod?</label>
+  <textarea id="code" rows="2" placeholder="Wklej kod tutaj" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+  <button id="merge">Połącz wyniki</button>
+  <output id="notice"></output>
+  <p>Zostaną wszystkie odblokowane etapy, gwiazdki i lepsze rekordy z obu gier.</p>
+  <form method="dialog"><button class="done">Zamknij</button></form>
+</dialog>
 </body>
 </html>

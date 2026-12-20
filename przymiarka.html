@@ -4,15 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#752042">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<script defer src="screen.js?v=ekran1"></script>
 <title>Ślubna przymiarka · Gry Małej Mi</title>
-<link rel="stylesheet" href="przymiarka/style.css?v=jolka1">
+<link rel="stylesheet" href="przymiarka/style.css?v=ekran1">
+<link rel="stylesheet" href="mobile.css?v=ekran1">
 </head>
 <body>
 <div id="speed"></div>
 <div id="flash"></div>
 <div id="loading">Otwieramy salon…</div>
 <main id="menu" hidden>
-  <a href="index.html">← Wybór gry</a>
+  <div class="game-links">
+    <a href="index.html?v=ekran1">← Wybór gry</a>
+    <button class="screen-toggle" type="button" hidden>Pełny ekran</button>
+  </div>
   <h1>Ślubna <br>przymiarka</h1>
   <nav id="chapters" aria-label="Wybór etapu"></nav>
   <div id="chapter"></div>
@@ -73,6 +82,6 @@
 <script src="przymiarka/ribbons.js?v=figiel1"></script>
 <script src="przymiarka/islands.js?v=slub1"></script>
 <script src="przymiarka/outdoors.js?v=figiel1"></script>
-<script src="przymiarka/play.js?v=figiel1"></script>
+<script src="przymiarka/play.js?v=ekran1"></script>
 </body>
 </html>

@@ -438,6 +438,7 @@ function start(T) {
     if (mode === 'run') menu('pause');
   });
   addEventListener('keydown', (e) => {
+    if (e.target.closest?.('dialog, .screen-toggle')) return;
     // Some keyboards drop Space when two arrows are held. Shift is free on the islands.
     const jump = e.code === 'Space' || (r?.islands && (e.code === 'ShiftLeft' || e.code === 'ShiftRight'));
     if (mode === 'run' && (jump || e.code.startsWith('Arrow'))) e.preventDefault();

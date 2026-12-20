@@ -4,6 +4,18 @@ The [game catalog](https://jakdar.github.io/mala-mi/) is a static page in `index
 It links to Mi Tower and Ślubna przymiarka. Both games share the character rigs in
 `models.js` and load Three.js 0.170.0 from jsDelivr. No build step is required.
 
+## Playing on a phone
+
+Tap **Pełny ekran** in either game's start or pause menu and **Wróć do okna**
+to exit. On iPhones without fullscreen support, **Jak ukryć pasek?** explains
+how to hide Safari's toolbar.
+
+Choose **Dodaj do ekranu** in the catalog to launch both games from one Home
+Screen icon. The games still need an internet connection. If the app starts
+with a separate save, choose **Przenieś wyniki** in the browser, copy the code
+and paste it under **Przenieś wyniki** in the app. **Połącz wyniki** keeps
+unlocks, stars, the wedding photo, higher scores and faster times from both saves.
+
 ## Ślubna przymiarka
 
 Open `przymiarka.html` in a WebGL 2 browser. Take six photos in each of four rooms.

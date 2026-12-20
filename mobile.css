@@ -1,0 +1,65 @@
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}
+.screen-toggle {
+  background: transparent;
+  color: inherit;
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.2;
+  font-family: inherit;
+  border: 0;
+  padding: 8px 4px;
+  min-height: 42px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.screen-toggle::before {
+  content: "";
+  display: inline-block;
+  vertical-align: -2px;
+  width: 15px;
+  height: 15px;
+  margin-right: 6px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath stroke='black' stroke-width='2' fill='none' d='M1 6V1h5m4 0h5v5m0 4v5h-5m-4 0H1v-5'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+.screen-toggle[aria-pressed=true]::before {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath stroke='black' stroke-width='2' fill='none' d='M1 6h5V1m4 0v5h5m0 4h-5v5m-4 0v-5H1'/%3E%3C/svg%3E");
+}
+.game-dialog {
+  box-sizing: border-box;
+  width: min(390px, calc(100vw - 32px - var(--safe-left) - var(--safe-right)));
+  max-height: calc(100dvh - 32px - var(--safe-top) - var(--safe-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: auto;
+  border: 3px solid #502432;
+  padding: 22px;
+  border-radius: 24px;
+  background: #fff9eb;
+  box-shadow: 0 5px #502432, 0 14px 36px #38102942;
+  color: #482433;
+  text-align: left;
+  font: 600 16px/1.4 Nunito, Fredoka, system-ui, sans-serif;
+}
+.game-dialog::backdrop { background: #220e21a8 }
+.game-dialog, .game-dialog * { touch-action: pan-y }
+.game-dialog h2 { margin: 0; font-size: 24px; color: #982347 }
+.game-dialog p { margin: 14px 0 }
+.game-dialog button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 12px;
+  color: #fff;
+  background: #ab2043;
+  font: inherit;
+  border-radius: 24px;
+  border: 0;
+  padding: 9px;
+  cursor: pointer;
+}
