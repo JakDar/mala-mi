@@ -68,7 +68,79 @@ function dressBride(T, mi, kit) {
 const ribbonX = (z) => 6 * Math.sin(z * 0.031) + 2.2 * Math.sin(z * 0.057);
 const ribbonY = (z) => 2.3 * Math.sin(z * 0.038);
 
-function buildRibbonRun(T, scene, level, kit, mi, miShadow, puffAt) {
+// Paint each bank as one silhouette, with a sunlit rim and overlapping folds of shade.
+function paintCloud(g, lobes, front, rosy = false) {
+  g.scale(2, 2);
+  function layer(shapes, top, base, colors) {
+    const path = new Path2D();
+    for (const [x, y, w, h] of shapes) {
+      path.moveTo(x + w, y);
+      path.ellipse(x, y, w, h, 0, 0, Math.PI * 2);
+    }
+    const wash = g.createLinearGradient(0, top, 0, base);
+    colors.forEach((c, i) => wash.addColorStop(i / (colors.length - 1), c));
+    g.save();
+    g.fillStyle = '#fffbea';
+    g.fill(path);
+    g.shadowColor = 'transparent';
+    g.clip(path);
+    g.translate(-2, 3);
+    g.fillStyle = wash;
+    g.fill(path);
+    // Break up the long gradient with soft patches of light on the upper lobes.
+    for (const [x, y, w, h] of shapes) {
+      if (h < 13) continue;
+      const light = g.createRadialGradient(x, y, 0, x, y, Math.max(w, h));
+      light.addColorStop(0, '#fffdf8aa');
+      light.addColorStop(1, '#fffdf800');
+      g.fillStyle = light;
+      g.fill(path);
+    }
+    g.restore();
+  }
+  layer(lobes, 19, 110, rosy
+    ? ['#fff8df', '#ffddd9', '#ff9ebc', '#ea75ae']
+    : ['#fff8ed', '#ffe4df', '#e7d8f6', '#9fa9df']);
+  layer(front, 59, 113, rosy
+    ? ['#fff6dc', '#ffc7ca', '#f593b5']
+    : ['#fffef7', '#ffe5eb', '#c4b8e4']);
+}
+
+function buildRibbonSky(T, bank, { mesh, texture, batch }) {
+  const plane = new T.PlaneGeometry();
+  const crowns = [
+    [[67, 65, 16, 16], [94, 64, 24, 21], [135, 57, 36, 36], [166, 56, 20, 19], [184, 72, 22, 23]],
+    [[79, 63, 23, 24], [107, 57, 39, 43], [140, 46, 18, 19], [156, 66, 26, 29], [184, 71, 16, 17]],
+    [[82, 72, 25, 16], [109, 72, 17, 15], [143, 69, 29, 22], [177, 69, 29, 32], [200, 74, 16, 15]],
+  ];
+  const clouds = crowns.map((crown, i) => {
+    const map = texture(512, 256, (g) => {
+      const offset = (i - 1) * 29;
+      paintCloud(g, [
+        [13, 97, 8, 3], [40, 89, 21, 12], [57, 80, 19, 17], ...crown,
+        [115, 86, 85, 22], [210, 87, 24, 15], [232, 98, 18, 4],
+      ], [
+        [51, 101, 19, 5], [86, 97, 27, 12], [111 + offset, 92, 24, 21], [131 + offset, 89, 17, 15],
+        [141, 99, 41, 12], [185, 94, 17, 13], [198, 102, 20, 4],
+      ]);
+    });
+    return new T.MeshBasicMaterial({ map, alphaTest: 0.25, alphaToCoverage: true });
+  });
+  function cloud(parent, i, x, y, z, width) {
+    mesh(parent, plane, clouds[i % clouds.length], x, y, z, width, width * (0.45 + 0.09 * Math.cos(i * 5)));
+  }
+  // Leave the sun and the vanishing point clear. Stay inside the 110 m sky dome.
+  const skyline = [
+    [-52, 18, -57, 25], [-38, 9, -60, 12], [-30, 25, -54, 29], [-19, 11, -66, 18],
+    [-8, 24, -61, 14], [-1, 21, -62, 9], [9, 31, -53, 26], [22, 6, -64, 12],
+    [35, 18, -56, 25], [47, 28, -59, 18], [56, 8, -56, 12],
+  ];
+  skyline.forEach(([x, y, z, width], i) => cloud(bank, i, x, y, z, width));
+  batch(bank);
+  return cloud;
+}
+
+function buildRibbonRun(T, scene, level, kit, mi, miShadow, bank) {
   const { mat, mesh, group, texture, oval, drum, box, ring, batch, glow, feather, ivory, gold, green } = kit;
   const tau = Math.PI * 2;
   const pink = mat(0xff7c9f),
@@ -80,6 +152,7 @@ function buildRibbonRun(T, scene, level, kit, mi, miShadow, puffAt) {
   const light = lit(0xfff8aa),
     flame = lit(0xff9a27);
   const crown = dressBride(T, mi, kit);
+  const cloud = buildRibbonSky(T, bank, kit);
   const ride = group(mi.root);
   const pepper = group(ride);
   pepper.rotation.x = Math.PI / 2;
@@ -124,11 +197,24 @@ function buildRibbonRun(T, scene, level, kit, mi, miShadow, puffAt) {
   const exhaust = group(ride, 0, 0, -1.31);
   oval(exhaust, light, 0, 0, -0.36, 0.174, 0.174, 0.55);
   oval(exhaust, flame, 0, 0, -0.64, 0.126, 0.126, 0.61);
-  const smoke = new T.InstancedMesh(new T.SphereGeometry(1, 12, 8), mat(0xffffff), 12);
-  for (let i = 0; i < smoke.count; i++) smoke.setColorAt(i, i % 3 ? pink.color : cream.color);
+  const steam = texture(256, 256, (g) => {
+    g.shadowColor = '#ffbfcb';
+    g.shadowBlur = 9;
+    paintCloud(g, [
+      [28, 73, 16, 16], [36, 54, 18, 19], [60, 44, 26, 29], [81, 46, 16, 18],
+      [95, 63, 21, 21], [89, 84, 19, 17], [60, 78, 35, 29], [37, 91, 13, 11],
+    ], [[38, 89, 15, 15], [55, 84, 19, 21], [74, 94, 19, 15], [87, 87, 12, 12]], true);
+  });
+  const smoke = new T.InstancedMesh(new T.PlaneGeometry(), new T.MeshBasicMaterial({
+    map: steam, vertexColors: true, transparent: true, depthWrite: false,
+  }), 10);
+  const tint = new T.InstancedBufferAttribute(new Float32Array(smoke.count * 4), 4);
+  smoke.geometry.setAttribute('color', tint);
   smoke.frustumCulled = false;
   ride.add(smoke);
-  const puff = new T.Matrix4();
+  const puff = new T.Matrix4(),
+    puffScale = new T.Vector3();
+  const roll = new T.Euler(0, 0, 0, 'YXZ');
   glow(ride, 0, 0, -1.5, 1.82);
 
   // The faux embroidery is painted once per ribbon. The same curves place the
@@ -260,7 +346,8 @@ function buildRibbonRun(T, scene, level, kit, mi, miShadow, puffAt) {
   const passing = Array.from({ length: 14 }, (_, i) => {
     const g = group(scene);
     const s = i % 2 ? 1 : -1;
-    for (let j = 0; j < 5; j++) puffAt(g, s * (j - 2) * 2, -4 + Math.sin(j * 3), 0, 3.8, 2.6, 4.5);
+    cloud(g, i, 0, -3.62, 0, 16 + Math.cos(i));
+    if (i % 3 === 1) cloud(g, i + 1, s * 5.2, -5.3, 1.7, 7.6);
     if (i % 3 === 0) {
       const balloon = group(g, 0, 4, 0);
       const m = i % 2 ? red : lilac;
@@ -273,8 +360,8 @@ function buildRibbonRun(T, scene, level, kit, mi, miShadow, puffAt) {
       for (const side of [-1, 1]) drum(balloon, ivory, side * 0.73, -3.53, 0, 0.044, 1.86);
       drum(balloon, teal, 0, -4.76, 0, 0.926, 0.93);
     } else {
-      const post = group(g, -s * 4.32, 0, 0);
-      drum(post, gold, 0, 0, 0, 0.074, 5);
+      const post = group(g, -s * 3.85, 0, -0.15);
+      drum(post, gold, 0, -0.85, 0, 0.074, 6.7);
       oval(post, light, 0, 2.52, 0, 0.208);
       bow(post, 1.83, 0.96, i % 2 ? pink : teal);
     }
@@ -318,14 +405,20 @@ function buildRibbonRun(T, scene, level, kit, mi, miShadow, puffAt) {
     ride.position.y = -0.316;
     ride.rotation.z = steer * 0.32;
     exhaust.scale.z = 1 + 0.14 * Math.sin(t * 37);
+    // Draw the oldest wisps last. They spread out and fade as they approach the camera.
+    const flow = t * 13;
     for (let i = 0; i < smoke.count; i++) {
-      const u = (i / smoke.count + t * 1.72) % 1;
-      const size = (0.19 + u * 0.44) * Math.sin(Math.PI * u);
-      puff
-        .makeScale(size, size, size)
-        .setPosition(0.35 * u * Math.sin(i * 8), 0.24 * u * Math.cos(i * 13), -1.6 - u * 3.2);
+      const u = (i + flow % 1) / smoke.count;
+      const seed = Math.floor(flow) - i;
+      const side = Math.sin(seed * 2.4);
+      const size = (0.36 + u * 1.52) * (1 + 0.19 * Math.cos(seed * 4));
+      roll.set(posing ? 0 : -0.82, -mi.root.rotation.y, side * (0.3 + u), 'YXZ');
+      puff.makeRotationFromEuler(roll).scale(puffScale.set(size, size, size));
+      puff.setPosition(side * u * 0.68, u * (0.17 * Math.sin(seed * 7) + u * 0.75), -1.96 - u * 3.4);
+      tint.setXYZW(i, 1, 1 - u * 0.35, 1, Math.min(1, u * 14) * (1 - u * u) ** 2);
       smoke.setMatrixAt(i, puff);
     }
+    tint.needsUpdate = true;
     smoke.instanceMatrix.needsUpdate = true;
     miShadow.visible = !posing;
     place(miShadow, p.x, 0.03, z);

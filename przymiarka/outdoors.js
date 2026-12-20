@@ -119,33 +119,34 @@ function buildOutdoors(T, scene, level, kit) {
     if (!forest) mesh(hills, cone, ivory, i * 14, h * 0.78 - 5.8, -63 - Math.abs(i % 4) * 4, 4.35, h * 0.45, 3.8);
   }
   batch(hills);
-  const puff = new T.SphereGeometry(1, 14, 9);
-  const cloudMat = new T.MeshBasicMaterial({ vertexColors: true });
-  const shades = [];
-  for (let i = 0; i < puff.attributes.position.count; i++) {
-    const c = new T.Color(0xc0bfe9).lerp(
-      new T.Color(0xfffcf8),
-      clamp(0.65 + puff.attributes.position.getY(i) * 0.78, 0, 1)
-    );
-    shades.push(c.r, c.g, c.b);
-  }
-  puff.setAttribute('color', new T.Float32BufferAttribute(shades, 3));
-  const puffAt = (parent, ...args) => mesh(parent, puff, cloudMat, ...args);
   const bank = group(scene);
-  for (let i = 0; i < (forest ? 75 : 33); i++) {
-    if (forest) oval(bank, lamp, Math.random() * 160 - 80, Math.random() * 56 + 6, -65, 0.045 + Math.random() * 0.11);
-    else {
+  if (forest) {
+    for (let i = 0; i < 75; i++)
+      oval(bank, lamp, Math.random() * 160 - 80, Math.random() * 56 + 6, -65, 0.045 + Math.random() * 0.11);
+  } else if (!flying) {
+    const puff = new T.SphereGeometry(1, 14, 9);
+    const cloudMat = new T.MeshBasicMaterial({ vertexColors: true });
+    const shades = [];
+    for (let i = 0; i < puff.attributes.position.count; i++) {
+      const c = new T.Color(0xc0bfe9).lerp(
+        new T.Color(0xfffcf8),
+        clamp(0.65 + puff.attributes.position.getY(i) * 0.78, 0, 1)
+      );
+      shades.push(c.r, c.g, c.b);
+    }
+    puff.setAttribute('color', new T.Float32BufferAttribute(shades, 3));
+    for (let i = 0; i < 33; i++) {
       const x = Math.random() * 180 - 90,
         y = 4 + Math.random() * 24,
         z = -50 - Math.random() * 30;
-      for (let j = 0; j < 3; j++) puffAt(bank, x + j * 3, y, z, 4, j === 1 ? 2.45 : 1.55, 3.2);
+      for (let j = 0; j < 3; j++) mesh(bank, puff, cloudMat, x + j * 3, y, z, 4, j === 1 ? 2.45 : 1.55, 3.2);
     }
   }
-  batch(bank);
+  if (!flying) batch(bank);
 
   if (!forest) {
     const stage = flying
-      ? buildRibbonRun(T, scene, level, kit, mi, miShadow, puffAt)
+      ? buildRibbonRun(T, scene, level, kit, mi, miShadow, bank)
       : buildIslandRun(T, scene, level, kit, mi, miShadow);
     return {
       mi,
