@@ -72,8 +72,9 @@ controls before play and on pause.
   multiply the score. Golden feathers restore one missing heart.
 - **Dwie obrączki**. Find a wedding band at the waterfall and another near the
   lighthouse. Either route can be first. The first band returns Mi to the fork.
-  Move with WASD, arrows or the stick. Jump twice with Space or the jump button,
-  bounce off mushrooms and knock guards away with E or the spin button. Drag
+  Move with WASD, arrows or the stick. Double-tap Space, Shift or the jump button
+  to jump twice. Try Shift if your keyboard misses Space while holding two arrows.
+  Bounce off mushrooms and knock guards away with E or the spin button. Drag
   to orbit the camera and press R to reset the view. New flags heal a missing
   heart and set the respawn point. Collecting both rings opens the wedding photo.
   Reopen it from the last stage after a campaign win, or download a copy.

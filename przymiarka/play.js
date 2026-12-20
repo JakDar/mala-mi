@@ -436,6 +436,9 @@ function start(T) {
     if (mode === 'run') menu('pause');
   });
   addEventListener('keydown', (e) => {
+    // Some keyboards drop Space when two arrows are held. Shift is free on the islands.
+    const jump = e.code === 'Space' || (r?.islands && (e.code === 'ShiftLeft' || e.code === 'ShiftRight'));
+    if (mode === 'run' && (jump || e.code.startsWith('Arrow'))) e.preventDefault();
     if (e.repeat) return;
     if (['Escape', 'KeyP'].includes(e.code)) {
       if (mode === 'run') menu('pause');
@@ -450,10 +453,7 @@ function start(T) {
       if (['KeyW', 'ArrowUp'].includes(e.code)) input.jump = true;
       if (['KeyS', 'ArrowDown'].includes(e.code)) input.duck = true;
     }
-    if (e.code === 'Space') {
-      e.preventDefault();
-      input.jump = true;
-    }
+    if (jump) input.jump = true;
     if (r.islands && e.code === 'KeyR') r.cameraYaw = 0;
     if (e.code === 'KeyE' || e.code === 'KeyX') input.dash = true;
     if (e.code === 'KeyM') $('sound').click();

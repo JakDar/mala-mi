@@ -377,6 +377,37 @@ eachMode('the finish line on %s enforces the flower count shown in the instructi
   }
 });
 
+test('both jumps work while holding forward and a side direction on the islands', () => {
+  for (const turn of [-1, 1]) {
+    const r = start(6);
+    const run = { forward: 1, turn };
+    input(r, run, 12);
+    input(r, { ...run, jump: true }, 30);
+    expect(r.jumps).toBe(1);
+    expect(r.player.y).toBeGreaterThan(r.level.start.y);
+    const height = r.player.y;
+    input(r, { ...run, jump: true }, 10);
+    expect(r.jumps).toBe(2);
+    expect(r.player.y).toBeGreaterThan(height);
+    expect(r.player.x * turn).toBeGreaterThan(3);
+    expect(r.player.z).toBeCloseTo(-r.player.x * turn);
+  }
+});
+
+test('a jump just before control returns at a flag is buffered, older presses expire', () => {
+  for (const delay of [5, 40]) {
+    const r = start(6);
+    Object.assign(r.player, { x: 20, y: -1, grounded: false });
+    input(r, {}, 1);
+    expect(r.hearts).toBe(2);
+    input(r, {}, delay);
+    input(r, { forward: 1, turn: -1, jump: true }, 55 - delay);
+    expect(r.jumps).toBe(delay === 40 ? 1 : 0);
+    expect(r.player.x).toBeLessThan(0);
+    expect(r.player.z).toBeLessThan(0);
+  }
+});
+
 test('a midair second jump works once, with a short grace period off edges', () => {
   const r = start(6);
   input(r, { forward: 1 }, 46);

@@ -57,7 +57,7 @@ const adventures = [
       'Skocz drugi raz w powietrzu, żeby dolecieć dalej. Nowa flaga oddaje serce i zapisuje miejsce powrotu.',
       'Hatifnat na drodze? Wciśnij {spin} tuż przed nim. Piruet zepchnie go do wody.',
     ],
-    hint: 'WASD · bieg    2 × spacja · podwójny skok    E · piruet    R · reset kamery',
+    hint: 'Strzałki lub WASD · bieg    Spacja lub Shift · skok ×2    E · piruet    R · reset kamery',
     touch: 'Drążek · bieg    2 × ↑ · podwójny skok    ↻ · piruet    Przeciągnij · obrót',
     success: 'Gotowa do ślubu!',
     failure: 'Jeszcze raz po obrączki!',
@@ -231,9 +231,9 @@ function hopIslands(r, input, dt, emit) {
       p.y += a.y - y;
     }
   }
+  if (input.jump) r.jumpBuffer = 0.15;
   if (r.safe > 1.3) return;
   r.cameraYaw += input.drag || 0;
-  if (input.jump) r.jumpBuffer = 0.15;
   if (p.grounded) r.coyote = 0.12;
   if (!r.coyote && !p.grounded) r.jumps = Math.max(1, r.jumps);
   if (r.jumpBuffer && r.jumps < 2) {
